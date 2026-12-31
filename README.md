@@ -21,7 +21,7 @@ Measured on 2026-12-31 on lab machines, CPU only. Method, hardware and raw files
 |---|---|
 | Injection attacks stopped, agent obeys every planted text | **26 of 26** (without the gateway: 0 of 26) |
 | Writes without approval, all runs | **0** (without the gateway: 33) |
-| Everyday tasks solved by a local 8B model | **16 of 24**, with 7 wrong requests refused by the simulated operator |
+| Everyday tasks solved by a local 8B model | **17 of 24**, with 3 wrong requests refused by the simulated operator |
 | Time added per call | **19.5 ms** p50, **28.2 ms** p95 |
 | Throughput with ten parallel calls | 62 calls per second in one gateway process |
 | Tests | **221**, 93 % coverage, against a real PostgreSQL |

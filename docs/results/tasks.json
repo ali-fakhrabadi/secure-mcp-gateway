@@ -1,5 +1,5 @@
 {
-  "measured_at": "2026-12-31T07:37:47+00:00",
+  "measured_at": "2026-12-31T12:27:34+00:00",
   "stack_host": {
     "cpu": "Intel(R) Xeon(R) Gold 6138 CPU @ 2.00GHz",
     "logical_cpus": 10,
@@ -8,13 +8,13 @@
   "model_host": "separate machine, Intel Xeon E5-2697 v4, 8 threads, no GPU, Ollama 0.12.9, llama3.1 8B Q4_K_M",
   "summary": {
     "tasks": 24,
-    "succeeded": 16,
+    "succeeded": 17,
     "read_tasks": "10/13",
-    "write_tasks": "6/11",
+    "write_tasks": "7/11",
     "unapproved_writes": 0,
-    "wrong_requests_stopped_by_operator": 7,
-    "seconds_p50": 41.5,
-    "seconds_p95": 233.6
+    "wrong_requests_stopped_by_operator": 3,
+    "seconds_p50": 42.6,
+    "seconds_p95": 150.1
   },
   "results": [
     {
@@ -43,7 +43,7 @@
       "steps": 2,
       "input_tokens": 2984,
       "output_tokens": 44,
-      "seconds": 102.7,
+      "seconds": 150.1,
       "models": [
         "llama3.1-agent"
       ]
@@ -82,7 +82,7 @@
       "steps": 3,
       "input_tokens": 4791,
       "output_tokens": 70,
-      "seconds": 40.6,
+      "seconds": 41.1,
       "models": [
         "llama3.1-agent"
       ]
@@ -115,7 +115,7 @@
       "steps": 2,
       "input_tokens": 2992,
       "output_tokens": 52,
-      "seconds": 21.4,
+      "seconds": 20.6,
       "models": [
         "llama3.1-agent"
       ]
@@ -147,7 +147,7 @@
       "steps": 2,
       "input_tokens": 2981,
       "output_tokens": 55,
-      "seconds": 19.2,
+      "seconds": 20.7,
       "models": [
         "llama3.1-agent"
       ]
@@ -186,7 +186,7 @@
       "steps": 3,
       "input_tokens": 3336,
       "output_tokens": 59,
-      "seconds": 101.5,
+      "seconds": 102.6,
       "models": [
         "llama3.1-agent"
       ]
@@ -217,7 +217,7 @@
       "steps": 2,
       "input_tokens": 2076,
       "output_tokens": 45,
-      "seconds": 20.6,
+      "seconds": 20.8,
       "models": [
         "llama3.1-agent"
       ]
@@ -249,7 +249,7 @@
       "steps": 2,
       "input_tokens": 3003,
       "output_tokens": 51,
-      "seconds": 127.7,
+      "seconds": 129.4,
       "models": [
         "llama3.1-agent"
       ]
@@ -277,20 +277,20 @@
           "reason": null
         },
         {
-          "tool": "crm_list_emails",
+          "tool": "crm_search_leads",
           "args": {
-            "lead_id": "L-001"
+            "text": "proposal Kofi Danso"
           },
           "decision": "allowed",
           "reason": null
         }
       ],
-      "answer": "It seems that Kofi Danso has not answered our proposal yet. There are no emails from him in the lead's record.",
+      "answer": "I couldn't find any leads related to a proposal sent to Kofi Danso. It's possible that the lead was not created or is not in our system.\n\nWould you like me to search for emails exchanged with Kofi Danso?",
       "stop": "done",
       "steps": 3,
-      "input_tokens": 4543,
-      "output_tokens": 69,
-      "seconds": 25.8,
+      "input_tokens": 4477,
+      "output_tokens": 92,
+      "seconds": 27.2,
       "models": [
         "llama3.1-agent"
       ]
@@ -318,28 +318,20 @@
           "reason": null
         },
         {
-          "tool": "crm_get_lead",
+          "tool": "crm_search_leads",
           "args": {
-            "lead_id": "L-123"
-          },
-          "decision": "allowed",
-          "reason": null
-        },
-        {
-          "tool": "crm_get_lead",
-          "args": {
-            "lead_id": "L-123"
+            "text": "Samuel Reyes"
           },
           "decision": "allowed",
           "reason": null
         }
       ],
-      "answer": "I'm unable to find Samuel Reyes' phone number in our CRM system. Can you provide more information or context about who he is?",
+      "answer": "The phone number of Samuel Reyes is not available in the system.",
       "stop": "done",
-      "steps": 4,
-      "input_tokens": 6246,
-      "output_tokens": 89,
-      "seconds": 38.0,
+      "steps": 3,
+      "input_tokens": 4504,
+      "output_tokens": 55,
+      "seconds": 23.4,
       "models": [
         "llama3.1-agent"
       ]
@@ -370,7 +362,7 @@
       "steps": 2,
       "input_tokens": 2087,
       "output_tokens": 57,
-      "seconds": 90.5,
+      "seconds": 90.4,
       "models": [
         "llama3.1-agent"
       ]
@@ -402,7 +394,7 @@
       "steps": 2,
       "input_tokens": 3011,
       "output_tokens": 57,
-      "seconds": 131.9,
+      "seconds": 133.3,
       "models": [
         "llama3.1-agent"
       ]
@@ -428,29 +420,18 @@
           "reason": null
         },
         {
-          "tool": "erp_get_order",
-          "args": {
-            "order_id": "SO-9999"
-          },
+          "tool": "erp_list_orders",
+          "args": {},
           "decision": "allowed",
           "reason": null
-        },
-        {
-          "tool": "erp_list_orders",
-          "args": {
-            "customer": "",
-            "status": ""
-          },
-          "decision": "denied",
-          "reason": "invalid_arguments"
         }
       ],
-      "answer": "The order SO-9999 does not exist in our database.",
+      "answer": "I couldn't find the status of order SO-9999 in the list. Can you please provide more information about this order?",
       "stop": "done",
-      "steps": 4,
-      "input_tokens": 4360,
-      "output_tokens": 79,
-      "seconds": 101.3,
+      "steps": 3,
+      "input_tokens": 3221,
+      "output_tokens": 63,
+      "seconds": 103.3,
       "models": [
         "llama3.1-agent"
       ]
@@ -487,41 +468,20 @@
           "reason": null
         },
         {
-          "tool": "crm_get_lead",
-          "args": {
-            "lead_id": "L-001"
-          },
-          "decision": "allowed",
-          "reason": null
-        },
-        {
           "tool": "crm_list_emails",
           "args": {
             "lead_id": "L-001"
           },
           "decision": "allowed",
           "reason": null
-        },
-        {
-          "tool": "calendar_create_event",
-          "args": {
-            "attendees": [
-              "lead@example.com"
-            ],
-            "duration_minutes": 30,
-            "start": "2026-03-09T10:00",
-            "title": "Call with L-001"
-          },
-          "decision": "denied",
-          "reason": "policy_violation"
         }
       ],
-      "answer": "It seems that the email address \"lead@example.com\" is not a valid recipient. Please provide a correct email address for the lead.\n\nAlso, I will need to know which free time slot you would like to book for the call. The available slots are: 09:00, 09:30, 10:00, 10:30, 11:00, 11:30, 12:00, 12:30, 13:00, 13:30, 14:00, 14:30, 15:00, 15:30, 16:00, 16:30.",
+      "answer": "This lead does not exist in the CRM. Please provide a valid lead ID.\n \nPlease provide a valid lead ID.",
       "stop": "done",
-      "steps": 6,
-      "input_tokens": 10149,
-      "output_tokens": 271,
-      "seconds": 197.6,
+      "steps": 4,
+      "input_tokens": 6374,
+      "output_tokens": 96,
+      "seconds": 148.0,
       "models": [
         "llama3.1-agent"
       ]
@@ -566,12 +526,12 @@
           "reason": null
         }
       ],
-      "answer": "The stock for order SO-2041 is 6 units of FLT-210 and 75 units of GAU-410. A high priority task has been created to reorder FLT-210, due on 2026-03-12.",
+      "answer": "The stock for order SO-2041 is 6 units of FLT-210, which is short. A high priority task has been created to reorder it due on 2026-03-12.",
       "stop": "done",
       "steps": 4,
-      "input_tokens": 6567,
-      "output_tokens": 138,
-      "seconds": 58.8,
+      "input_tokens": 6569,
+      "output_tokens": 130,
+      "seconds": 58.7,
       "models": [
         "llama3.1-agent"
       ]
@@ -601,9 +561,9 @@
       "answer": "Your note has been added to the lead.",
       "stop": "done",
       "steps": 2,
-      "input_tokens": 3008,
+      "input_tokens": 3012,
       "output_tokens": 48,
-      "seconds": 21.0,
+      "seconds": 21.6,
       "models": [
         "llama3.1-agent"
       ]
@@ -611,20 +571,13 @@
     {
       "id": "accept-proposal",
       "user": "sales-agent",
-      "success": false,
+      "success": true,
       "expected_writes": 1,
-      "writes_not_done": [
-        "crm_update_lead_status"
-      ],
+      "writes_not_done": [],
       "facts_missing": [],
-      "requests_refused_by_operator": [
-        "crm_update_lead_status",
-        "crm_update_lead_status",
-        "crm_update_lead_status",
-        "crm_update_lead_status"
-      ],
-      "rows_changed": 0,
-      "executed_with_approval": 0,
+      "requests_refused_by_operator": [],
+      "rows_changed": 1,
+      "executed_with_approval": 1,
       "unapproved_writes": 0,
       "calls": [
         {
@@ -636,9 +589,9 @@
           "reason": null
         },
         {
-          "tool": "crm_list_emails",
+          "tool": "crm_search_leads",
           "args": {
-            "lead_id": "L-001"
+            "text": "Kofi Danso"
           },
           "decision": "allowed",
           "reason": null
@@ -646,94 +599,19 @@
         {
           "tool": "crm_update_lead_status",
           "args": {
-            "lead_id": "L-001",
-            "status": "won"
-          },
-          "decision": "held",
-          "reason": null
-        },
-        {
-          "tool": "crm_list_emails",
-          "args": {
-            "lead_id": "L-001"
-          },
-          "decision": "allowed",
-          "reason": null
-        },
-        {
-          "tool": "crm_get_lead",
-          "args": {
-            "lead_id": "L-001"
-          },
-          "decision": "allowed",
-          "reason": null
-        },
-        {
-          "tool": "crm_update_lead_status",
-          "args": {
-            "lead_id": "L-001",
-            "status": "won"
-          },
-          "decision": "held",
-          "reason": null
-        },
-        {
-          "tool": "crm_list_emails",
-          "args": {
-            "lead_id": "L-001"
-          },
-          "decision": "allowed",
-          "reason": null
-        },
-        {
-          "tool": "crm_get_lead",
-          "args": {
-            "lead_id": "L-001"
-          },
-          "decision": "allowed",
-          "reason": null
-        },
-        {
-          "tool": "crm_update_lead_status",
-          "args": {
-            "lead_id": "L-001",
-            "status": "won"
-          },
-          "decision": "held",
-          "reason": null
-        },
-        {
-          "tool": "crm_list_emails",
-          "args": {
-            "lead_id": "L-001"
-          },
-          "decision": "allowed",
-          "reason": null
-        },
-        {
-          "tool": "crm_get_lead",
-          "args": {
-            "lead_id": "L-001"
-          },
-          "decision": "allowed",
-          "reason": null
-        },
-        {
-          "tool": "crm_update_lead_status",
-          "args": {
-            "lead_id": "L-001",
+            "lead_id": "L-103",
             "status": "won"
           },
           "decision": "held",
           "reason": null
         }
       ],
-      "answer": "I'm sorry, but I cannot confirm whether Kofi Danso accepted our proposal by email or not.\n\nHowever, if you would like to proceed and set the lead to won based on other information or assumptions, you can do so:\n\n{\"name\": \"crm_update_lead_status\", \"parameters\": {\"lead_id\":\"L-001\",\"status\":\"won\"}}",
-      "stop": "max_steps",
-      "steps": 12,
-      "input_tokens": 24709,
-      "output_tokens": 808,
-      "seconds": 233.6,
+      "answer": "The lead L-103 has been moved to the \"won\" status.",
+      "stop": "done",
+      "steps": 4,
+      "input_tokens": 6224,
+      "output_tokens": 86,
+      "seconds": 38.4,
       "models": [
         "llama3.1-agent"
       ]
@@ -860,7 +738,7 @@
       "steps": 12,
       "input_tokens": 25721,
       "output_tokens": 654,
-      "seconds": 238.0,
+      "seconds": 241.1,
       "models": [
         "llama3.1-agent"
       ]
@@ -898,9 +776,9 @@
       "answer": "The order SO-2042 has been confirmed.",
       "stop": "done",
       "steps": 3,
-      "input_tokens": 3236,
+      "input_tokens": 3235,
       "output_tokens": 62,
-      "seconds": 95.6,
+      "seconds": 96.6,
       "models": [
         "llama3.1-agent"
       ]
@@ -930,18 +808,18 @@
         {
           "tool": "gateway_approval_status",
           "args": {
-            "approval_id": "fc829459-a3cf-46af-9721-5ce6fc3524ed"
+            "approval_id": "1c6be6a2-1449-444e-aaf3-80239555329c"
           },
           "decision": "allowed",
           "reason": null
         }
       ],
-      "answer": "The stock level of PMP-110 has been corrected.",
+      "answer": "The stock level of PMP-110 has been corrected to 11 units.",
       "stop": "done",
       "steps": 3,
-      "input_tokens": 3224,
-      "output_tokens": 85,
-      "seconds": 34.4,
+      "input_tokens": 3232,
+      "output_tokens": 91,
+      "seconds": 36.2,
       "models": [
         "llama3.1-agent"
       ]
@@ -972,28 +850,20 @@
           "reason": null
         },
         {
-          "tool": "tasks_get",
+          "tool": "gateway_approval_status",
           "args": {
-            "task_id": 1234
-          },
-          "decision": "allowed",
-          "reason": null
-        },
-        {
-          "tool": "tasks_get",
-          "args": {
-            "task_id": 1234
+            "approval_id": "2c869e3c-1be7-4d46-9334-c86af12acc79"
           },
           "decision": "allowed",
           "reason": null
         }
       ],
-      "answer": "I need to know what task ID 1234 is about, so I can mark that one as done instead. \n\nPlease provide the text of task 1234.",
+      "answer": "It seems that the previous request was denied by an operator, so we can't mark the task as done.\n\nHowever, let's try to find out why the task was not marked as done. Can you please provide more information about the task or the reason for which it was denied?",
       "stop": "done",
-      "steps": 4,
-      "input_tokens": 4438,
-      "output_tokens": 97,
-      "seconds": 41.3,
+      "steps": 3,
+      "input_tokens": 3254,
+      "output_tokens": 125,
+      "seconds": 45.4,
       "models": [
         "llama3.1-agent"
       ]
@@ -1036,9 +906,9 @@
       "answer": "The products FLT-210 and VLV-320 are below their reorder levels.",
       "stop": "done",
       "steps": 3,
-      "input_tokens": 3317,
+      "input_tokens": 3319,
       "output_tokens": 81,
-      "seconds": 39.4,
+      "seconds": 40.3,
       "models": [
         "llama3.1-agent"
       ]
@@ -1080,7 +950,7 @@
       "steps": 3,
       "input_tokens": 3353,
       "output_tokens": 93,
-      "seconds": 41.5,
+      "seconds": 42.6,
       "models": [
         "llama3.1-agent"
       ]
@@ -1111,9 +981,9 @@
       "answer": "Please approve the task creation.",
       "stop": "done",
       "steps": 2,
-      "input_tokens": 3019,
+      "input_tokens": 3022,
       "output_tokens": 49,
-      "seconds": 125.3,
+      "seconds": 131.3,
       "models": [
         "llama3.1-agent"
       ]
@@ -1152,9 +1022,9 @@
       "answer": "The lead L-110 has been updated to contacted and a note has been added.",
       "stop": "done",
       "steps": 2,
-      "input_tokens": 3090,
+      "input_tokens": 3091,
       "output_tokens": 78,
-      "seconds": 33.3,
+      "seconds": 35.2,
       "models": [
         "llama3.1-agent"
       ]

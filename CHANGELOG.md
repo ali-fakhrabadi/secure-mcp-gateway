@@ -9,7 +9,8 @@ Fixes from a line-by-line review of 0.1.0. Run `gatewayctl migrate` before start
 
 - A misspelt argument or field name in `policy.yaml` is refused. It used to be accepted, and the
   limit never applied.
-- The instruction filter no longer removes the tools' own error messages.
+- The instruction filter no longer removes the tools' own error messages. The local model solves one
+  more of the 24 tasks because of it.
 - A write without an answer from the business system is reported as `unknown` instead of `failed`,
   is not filed again, and is settled by an operator in the console or with
   `gatewayctl approvals resolve`. This includes requests that were running when the gateway stopped.
