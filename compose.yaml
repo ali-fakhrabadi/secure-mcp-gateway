@@ -1,7 +1,9 @@
 name: secure-mcp-gateway
 
 # Who can reach whom:
-#   agents  agent <-> gateway                      (the only door for an agent)
+#   agents  agent <-> gateway                      (internal; the only door for an agent)
+#   model   agent -> its language model            (only the demo agent, which has to reach one)
+#   edge    this machine <-> gateway               (a port can only be published from here)
 #   tools   gateway <-> tool servers               (internal, agents are not on it)
 #   data    PostgreSQL and the services that use it (internal)
 #   ops     operator's browser <-> console
@@ -50,6 +52,12 @@ services:
     volumes: ["pgdata:/var/lib/postgresql/data"]
     networks: [data]
     mem_limit: 512m
+    pids_limit: 256
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    cap_drop: [ALL]
+    # The entrypoint prepares the data directory as root, then continues as `postgres`.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     security_opt: [no-new-privileges:true]
     healthcheck:
       test: [CMD-SHELL, "pg_isready -U owner -d gateway"]
@@ -126,7 +134,7 @@ services:
   gateway:
     <<: *service
     command: [python, -m, secure_mcp_gateway.server]
-    networks: [agents, tools, data]
+    networks: [agents, edge, tools, data]
     ports: ["127.0.0.1:${GATEWAY_PORT:-8080}:8080"]
     environment:
       <<: *db
@@ -178,7 +186,7 @@ services:
     profiles: [agent]
     restart: "no"
     entrypoint: [python, -m, agent_runner]
-    networks: [agents]
+    networks: [agents, model]
     environment:
       GATEWAY_URL: http://gateway:8080/mcp
       AGENT_TOKEN: ${SALES_AGENT_TOKEN}
@@ -192,7 +200,9 @@ services:
       gateway: { condition: service_healthy }
 
 networks:
-  agents: {}
+  agents: { internal: true }
+  model: {}
+  edge: {}
   ops: {}
   tools: { internal: true }
   data: { internal: true }
