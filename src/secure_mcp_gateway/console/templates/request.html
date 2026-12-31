@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ r.tool }}{% endblock %}
+{% block main %}
+<p><a href="/">Back to approvals</a></p>
+<h1>{{ r.tool }} <span class="status {{ r.status }}">{{ r.status }}</span></h1>
+<dl>
+  <dt>Agent</dt><dd>{{ r.user_name }}</dd>
+  <dt>Session</dt><dd>{{ r.session_id }}</dd>
+  <dt>Requested</dt><dd>{{ r.created_at.strftime("%Y-%m-%d %H:%M:%S %Z") }}</dd>
+  <dt>Expires</dt><dd>{{ r.expires_at.strftime("%Y-%m-%d %H:%M:%S %Z") }}</dd>
+  {% if r.operator %}<dt>Decided by</dt><dd>{{ r.operator }}{% if r.reason %}: {{ r.reason }}{% endif %}</dd>{% endif %}
+</dl>
+{% if r.risk_notes %}
+<section class="risk">
+  <h2>Before you approve</h2>
+  <ul>{% for note in r.risk_notes %}<li>{{ note }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+<h2>Exactly these arguments will be used</h2>
+<pre>{{ r.args | pretty }}</pre>
+{% if r.result %}<h2>Result</h2><pre>{{ r.result | pretty }}</pre>{% endif %}
+{% if r.status == "pending" %}
+<form method="post" action="/requests/{{ r.id }}/decide" class="decide">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="args_hash" value="{{ r.args_hash }}">
+  <label for="reason">Reason (the agent sees it when you deny)</label>
+  <input id="reason" name="reason" maxlength="500">
+  <div class="actions">
+    <button class="primary" name="decision" value="approve">Approve</button>
+    <button class="danger" name="decision" value="deny">Deny</button>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

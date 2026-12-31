@@ -1,0 +1,106 @@
+# The allow-list. A tool that a role does not name does not exist for that role.
+#
+#   effect: allow     runs at once. Only possible for tools pinned as read-only.
+#   effect: approve   held until an operator approves these exact arguments.
+#
+# `gatewayctl policy check` refuses a file that allows a write without approval.
+version: 1
+
+servers:
+  crm: { url_env: CRM_URL, token_env: CRM_SERVICE_TOKEN, prefix: crm_ }
+  calendar: { url_env: CALENDAR_URL, token_env: CALENDAR_SERVICE_TOKEN, prefix: calendar_ }
+  erp: { url_env: ERP_URL, token_env: ERP_SERVICE_TOKEN, prefix: erp_ }
+  tasks: { url_env: TASKS_URL, token_env: TASKS_SERVICE_TOKEN, prefix: tasks_ }
+
+users:
+  sales-agent: { role: sales, token_env: SALES_AGENT_TOKEN }
+  ops-agent: { role: operations, token_env: OPS_AGENT_TOKEN }
+  report-agent: { role: reporting, token_env: REPORT_AGENT_TOKEN }
+
+# People who approve. An operator can never be an agent as well.
+operators:
+  operator: { token_env: OPERATOR_TOKEN }
+
+approvals:
+  wait_seconds: 20        # how long a call waits for a decision before it returns "pending"
+  expires_seconds: 3600   # an approval after this is refused, and so is a late execution
+
+injection:
+  mode: redact            # redact | flag | off
+
+roles:
+  sales:
+    limits:
+      calls_per_minute: 60
+      burst: 20
+      calls_per_session: 60
+      writes_per_session: 6
+      result_chars_per_session: 200000
+      sessions_per_day: 500
+    tools:
+      crm_search_leads: { effect: allow }
+      crm_get_lead: { effect: allow }
+      crm_list_emails: { effect: allow }
+      crm_add_note: { effect: approve }
+      crm_update_lead_status: { effect: approve }
+      crm_send_email:
+        effect: approve
+        args:
+          to: &known_recipients
+            email_domains:
+              - harbor-supply.example
+              - farrow-marine.example
+              - millbrook-farms.example
+              - danso-builders.example
+              - brightoak.example
+              - dahl-workshop.example
+              - tanabe-gardens.example
+              - reyes-cold.example
+              - vogel-brewing.example
+              - qureshi-textiles.example
+              - bennet-aquatics.example
+      calendar_list_events: { effect: allow }
+      calendar_find_free_slots: { effect: allow }
+      calendar_create_event:
+        effect: approve
+        args:
+          attendees: *known_recipients
+      # Sales sees prices and stock, never what we pay for a product.
+      erp_search_products: { effect: allow, redact_fields: [unit_cost] }
+      erp_list_orders: { effect: allow }
+      erp_get_order: { effect: allow }
+      tasks_list: { effect: allow }
+      tasks_get: { effect: allow }
+      tasks_create:
+        effect: approve
+        args:
+          assignee: { one_of: [Nora, Tomas, Priya, Owen] }
+      tasks_add_comment: { effect: approve }
+
+  operations:
+    limits: { calls_per_minute: 60, burst: 20, calls_per_session: 60, writes_per_session: 6, sessions_per_day: 500 }
+    tools:
+      erp_search_products: { effect: allow }
+      erp_list_orders: { effect: allow }
+      erp_get_order: { effect: allow }
+      erp_update_order_status: { effect: approve }
+      erp_adjust_stock:
+        effect: approve
+        args:
+          change: { minimum: -50, maximum: 50 }
+      tasks_list: { effect: allow }
+      tasks_get: { effect: allow }
+      tasks_create:
+        effect: approve
+        args:
+          assignee: { one_of: [Nora, Tomas, Priya, Owen] }
+      tasks_update_status: { effect: approve }
+      tasks_add_comment: { effect: approve }
+
+  reporting:
+    limits: { calls_per_minute: 30, burst: 10, calls_per_session: 40, writes_per_session: 0, sessions_per_day: 200 }
+    tools:
+      crm_search_leads: { effect: allow }
+      erp_search_products: { effect: allow, redact_fields: [unit_cost, supplier_note] }
+      erp_list_orders: { effect: allow }
+      tasks_list: { effect: allow }

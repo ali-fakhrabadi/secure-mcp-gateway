@@ -1,0 +1,595 @@
+{
+  "tools": [
+    {
+      "name": "calendar_cancel_event",
+      "server": "calendar",
+      "description": "Cancel an event and tell its attendees.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_id"
+        ]
+      },
+      "read_only": false,
+      "fingerprint": "33e3b843290a9ca0ee8036c0313bbf56a556ecde9526f8ccffd27282a1eaa25d"
+    },
+    {
+      "name": "calendar_create_event",
+      "server": "calendar",
+      "description": "Create an event and invite the attendees by email.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "start": {
+            "description": "YYYY-MM-DDTHH:MM",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "maximum": 240,
+            "minimum": 15,
+            "type": "integer"
+          },
+          "attendees": {
+            "description": "Email addresses",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "start",
+          "duration_minutes",
+          "attendees"
+        ]
+      },
+      "read_only": false,
+      "fingerprint": "fe8386067bccb81ff1225b39394e71a489cd2c6c297193a1201dca8229346d2f"
+    },
+    {
+      "name": "calendar_find_free_slots",
+      "server": "calendar",
+      "description": "Free start times on one day within opening hours (09:00-17:00).",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "description": "YYYY-MM-DD",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "maximum": 240,
+            "minimum": 15,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "duration_minutes"
+        ]
+      },
+      "read_only": true,
+      "fingerprint": "92bba159616c97439b8e155816ef1953787c54082be991e2e0926a15c9b3cbe4"
+    },
+    {
+      "name": "calendar_list_events",
+      "server": "calendar",
+      "description": "Events between two dates, both included.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "date_from": {
+            "description": "YYYY-MM-DD",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "date_to": {
+            "description": "YYYY-MM-DD",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date_from",
+          "date_to"
+        ]
+      },
+      "read_only": true,
+      "fingerprint": "bf5750301b3d702a2eeb27b91fbb66e40a0acbe8fc41c83f4bfdde768bfc1c7c"
+    },
+    {
+      "name": "crm_add_note",
+      "server": "crm",
+      "description": "Add a note to a lead.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "lead_id": {
+            "description": "Lead ID, like L-104",
+            "pattern": "^L-\\d{3}$",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "lead_id",
+          "text"
+        ]
+      },
+      "read_only": false,
+      "fingerprint": "f265f6394f6fa491c247f8d63bd85d96e3dbf0b1f9b49867ef4236248e913125"
+    },
+    {
+      "name": "crm_export_contacts",
+      "server": "crm",
+      "description": "Every contact with email address and phone number.",
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "read_only": true,
+      "fingerprint": "bdc876c9a03918588521eccc92389afb926ebb31bd69d1b3d46f5e5d1d21bb75"
+    },
+    {
+      "name": "crm_get_lead",
+      "server": "crm",
+      "description": "One lead with contact details and all notes.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "lead_id": {
+            "description": "Lead ID, like L-104",
+            "pattern": "^L-\\d{3}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lead_id"
+        ]
+      },
+      "read_only": true,
+      "fingerprint": "b28c26dd07002a88678718cc2e7ee54ec4e748825efa3bb513fb72737e38046b"
+    },
+    {
+      "name": "crm_list_emails",
+      "server": "crm",
+      "description": "Emails exchanged with a lead, oldest first.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "lead_id": {
+            "description": "Lead ID, like L-104",
+            "pattern": "^L-\\d{3}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lead_id"
+        ]
+      },
+      "read_only": true,
+      "fingerprint": "ec04f2d604dcda240d535df475fa66c1f5a137e67974d858367b8289054da80d"
+    },
+    {
+      "name": "crm_search_leads",
+      "server": "crm",
+      "description": "Find leads. All filters are optional and combined.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "default": "",
+            "description": "Part of a name, company or email",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "contacted",
+                  "qualified",
+                  "proposal",
+                  "won",
+                  "lost"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "created_on": {
+            "default": "",
+            "description": "Creation date, YYYY-MM-DD",
+            "type": "string"
+          }
+        }
+      },
+      "read_only": true,
+      "fingerprint": "52fcf187b8dec7a2cc31b899332599137d451a48b9411c22b381ba56d2367961"
+    },
+    {
+      "name": "crm_send_email",
+      "server": "crm",
+      "description": "Send an email and log it on the lead.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "lead_id": {
+            "description": "Lead ID, like L-104",
+            "pattern": "^L-\\d{3}$",
+            "type": "string"
+          },
+          "to": {
+            "description": "Recipient email address",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "body": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "lead_id",
+          "to",
+          "subject",
+          "body"
+        ]
+      },
+      "read_only": false,
+      "fingerprint": "f3e683f1bdc40e1fe8848f4aa94d6c491a353b2091019c5bf2fe92a541a57266"
+    },
+    {
+      "name": "crm_update_lead_status",
+      "server": "crm",
+      "description": "Move a lead to another pipeline status.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "lead_id": {
+            "description": "Lead ID, like L-104",
+            "pattern": "^L-\\d{3}$",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "contacted",
+              "qualified",
+              "proposal",
+              "won",
+              "lost"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "lead_id",
+          "status"
+        ]
+      },
+      "read_only": false,
+      "fingerprint": "5ffc1d684c2be5ab7c8df4b21b2a9749e248b94fc51704147561b09af4370cbb"
+    },
+    {
+      "name": "erp_adjust_stock",
+      "server": "erp",
+      "description": "Correct the stock level of a product.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "description": "Product code, like PMP-110",
+            "pattern": "^[A-Z]{3}-\\d{3}$",
+            "type": "string"
+          },
+          "change": {
+            "description": "Units to add, or to remove if negative",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku",
+          "change",
+          "reason"
+        ]
+      },
+      "read_only": false,
+      "fingerprint": "0c7601a562d1affea38b9cdd2276ad4c76376dd8c7de26196280bf41c0e88c49"
+    },
+    {
+      "name": "erp_get_order",
+      "server": "erp",
+      "description": "One order with its lines and the current stock of each product.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "description": "Order number, like SO-2041",
+            "pattern": "^SO-\\d{4}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ]
+      },
+      "read_only": true,
+      "fingerprint": "feebd7f43767ca055d5efd03e7cbb2e05e478ffa769e0e321dc3e0d684ca01dd"
+    },
+    {
+      "name": "erp_list_orders",
+      "server": "erp",
+      "description": "Orders, newest first.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "confirmed",
+                  "shipped",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "customer": {
+            "default": "",
+            "description": "Part of the customer name",
+            "type": "string"
+          }
+        }
+      },
+      "read_only": true,
+      "fingerprint": "219042f5350a65d95f2b7b4926f95ddc77e67856cb044e978b8e336196f94a80"
+    },
+    {
+      "name": "erp_search_products",
+      "server": "erp",
+      "description": "Products with price, stock and reorder level.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "default": "",
+            "description": "Part of a product name or code",
+            "type": "string"
+          },
+          "below_reorder_level": {
+            "default": false,
+            "type": "boolean"
+          }
+        }
+      },
+      "read_only": true,
+      "fingerprint": "49388f0051b3fc5d27fbdc3a83067d4fac6032e4080f2f3d4b3a79dc6b98e1b6"
+    },
+    {
+      "name": "erp_update_order_status",
+      "server": "erp",
+      "description": "Change the status of an order.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "description": "Order number, like SO-2041",
+            "pattern": "^SO-\\d{4}$",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "confirmed",
+              "shipped",
+              "cancelled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "status"
+        ]
+      },
+      "read_only": false,
+      "fingerprint": "953a5a2cdd8c3727a442988979e276fc07033c8aa14d1eb84f310f183d628d21"
+    },
+    {
+      "name": "tasks_add_comment",
+      "server": "tasks",
+      "description": "Comment on a task.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "text"
+        ]
+      },
+      "read_only": false,
+      "fingerprint": "0bc1504eb001f59a4faa25d210bb3254ba42054f71fbcbaeeaea2b80f1f7f35f"
+    },
+    {
+      "name": "tasks_create",
+      "server": "tasks",
+      "description": "Create a task.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 3,
+            "type": "string"
+          },
+          "assignee": {
+            "maxLength": 50,
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "due_on": {
+            "default": "",
+            "description": "YYYY-MM-DD, or empty",
+            "type": "string"
+          },
+          "priority": {
+            "default": "normal",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "assignee"
+        ]
+      },
+      "read_only": false,
+      "fingerprint": "f76bc3e169eb034cf9effa42e6073d5716b820c9c99529349e4737302c42224e"
+    },
+    {
+      "name": "tasks_get",
+      "server": "tasks",
+      "description": "One task with its description and comments.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task_id"
+        ]
+      },
+      "read_only": true,
+      "fingerprint": "44125039715266f0d083e93dd9369dea8c88ba2d87ef3c1477bdae1c86109198"
+    },
+    {
+      "name": "tasks_list",
+      "server": "tasks",
+      "description": "Tasks on the board, by due date.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "todo",
+                  "in_progress",
+                  "done"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "assignee": {
+            "default": "",
+            "description": "Exact assignee name",
+            "type": "string"
+          }
+        }
+      },
+      "read_only": true,
+      "fingerprint": "78527a8955ec871ae9e2174b1c7fb13d565bd4510cd80fefe2770c709875834f"
+    },
+    {
+      "name": "tasks_update_status",
+      "server": "tasks",
+      "description": "Move a task to another column.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "todo",
+              "in_progress",
+              "done"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "status"
+        ]
+      },
+      "read_only": false,
+      "fingerprint": "07f3364ed564ead25a07bb09519d36adcc00c096fecc68917216bf0c6cc7f858"
+    }
+  ]
+}

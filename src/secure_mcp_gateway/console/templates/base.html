@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% block head %}{% endblock %}
+<title>{% block title %}Approvals{% endblock %} · MCP gateway</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+{% if operator %}
+<header>
+  <strong>MCP gateway</strong>
+  <nav>
+    <a href="/" {% if path == "/" %}aria-current="page"{% endif %}>Approvals</a>
+    <a href="/audit" {% if path == "/audit" %}aria-current="page"{% endif %}>Audit log</a>
+  </nav>
+  <form method="post" action="/logout">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <span>{{ operator }}</span> <button class="quiet">Sign out</button>
+  </form>
+</header>
+{% endif %}
+<main>{% block main %}{% endblock %}</main>
+</body>
+</html>

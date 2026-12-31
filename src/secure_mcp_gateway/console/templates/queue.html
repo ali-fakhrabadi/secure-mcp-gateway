@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block head %}<meta http-equiv="refresh" content="5">{% endblock %}
+{% block main %}
+<h1>Waiting for you <span class="count">{{ pending | length }}</span></h1>
+{% if not pending %}<p class="empty">Nothing to approve. Agents' write requests appear here.</p>{% endif %}
+{% for r in pending %}
+<article class="card">
+  <div class="card-head">
+    <a class="tool" href="/requests/{{ r.id }}">{{ r.tool }}</a>
+    <span class="meta">{{ r.user_name }} · session {{ r.session_id }} · {{ r.created_at.strftime("%H:%M:%S") }}</span>
+  </div>
+  <pre>{{ r.args | pretty }}</pre>
+  {% if r.risk_notes %}<p class="risk">This session read text that looked like instructions. Check the details before you approve.</p>{% endif %}
+  <form method="post" action="/requests/{{ r.id }}/decide" class="actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="args_hash" value="{{ r.args_hash }}">
+    <button class="primary" name="decision" value="approve">Approve</button>
+    <button class="danger" name="decision" value="deny">Deny</button>
+    <a href="/requests/{{ r.id }}">Details</a>
+  </form>
+</article>
+{% endfor %}
+{% if done %}
+<h2>Recent decisions</h2>
+<table>
+  <thead><tr><th>Requested</th><th>Tool</th><th>Agent</th><th>Status</th><th>Operator</th></tr></thead>
+  <tbody>
+  {% for r in done %}
+  <tr>
+    <td>{{ r.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+    <td><a href="/requests/{{ r.id }}">{{ r.tool }}</a></td>
+    <td>{{ r.user_name }}</td>
+    <td><span class="status {{ r.status }}">{{ r.status }}</span></td>
+    <td>{{ r.operator or "" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

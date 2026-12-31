@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block main %}
+<h1>Audit log</h1>
+{% if report.ok %}
+<p class="chain ok">Chain verified: {{ report.records }} records, head {{ report.head[:16] }}</p>
+{% else %}
+<p class="chain broken" role="alert">Chain broken: {{ report.problem }}</p>
+{% endif %}
+<table>
+  <thead><tr><th>#</th><th>Time (UTC)</th><th>Event</th><th>Who</th><th>Tool</th><th>Decision</th><th>Details</th></tr></thead>
+  <tbody>
+  {% for r in records %}
+  <tr>
+    <td>{{ r.seq }}</td>
+    <td>{{ r.at[:19] | replace("T", " ") }}</td>
+    <td>{{ r.event }}</td>
+    <td>{{ r.actor }}</td>
+    <td>{{ r.tool }}</td>
+    <td>{% if r.decision %}<span class="status {{ r.decision }}">{{ r.decision }}</span>{% elif r.ok is defined %}{{ "ok" if r.ok else "failed" }}{% endif %}</td>
+    <td class="wide">{{ r.reason or "" }} {% if r.args is defined %}<code>{{ r.args | tojson }}</code>{% endif %}{% if r.flags %} flagged: {{ r.flags | map(attribute="rule") | join(", ") }}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
