@@ -36,9 +36,23 @@ def test_common_credentials_are_masked(text: str) -> None:
     assert "hunter2" not in clean
 
 
-def test_ordinary_text_is_not_masked() -> None:
-    text = "Order SO-2041 for 8 filters, call +1-555-0107"
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Order SO-2041 for 8 filters, call +1-555-0107",
+        "The bearer certificates arrive on Monday",
+        "Ask the bearer representative. Then call.",
+    ],
+)
+def test_ordinary_text_is_not_masked(text: str) -> None:
     assert secrets.scrub_text(text) == text
+
+
+@pytest.mark.parametrize(
+    "token", ["abcdef123456", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIi", "some_secret_value", "k" * 24]
+)
+def test_a_token_after_bearer_is_masked_without_the_header_name(token: str) -> None:
+    assert token not in secrets.scrub_text(f"use bearer {token} please")
 
 
 @pytest.mark.parametrize("value", ["", "short"])
@@ -92,6 +106,30 @@ def test_changed_definition_disables_the_tool_until_it_is_back() -> None:
     assert catalog.get("crm_get") is None
     assert catalog.verify("crm", [_tool(read_only=False)])
     assert catalog.verify("crm", []) == ["crm_get: missing on the tool server"]
+    assert catalog.verify("crm", [_tool()]) == []
+    assert catalog.get("crm_get") is not None
+
+
+def test_declared_result_fields_are_pinned(tmp_path: Path) -> None:
+    item = {"type": "object", "properties": {"sku": {"type": "string"}, "cost": {}}}
+    schema = {
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/$defs/Item"}}},
+        "$defs": {"Item": item},
+    }
+    live = _tool().model_copy(update={"output_schema": schema})
+    pinned = PinnedTool.from_live("crm", live)
+    assert pinned.result_fields == ["cost", "items", "sku"]
+    assert pinned.fingerprint != PinnedTool.from_live("crm", _tool()).fingerprint
+    Catalog([pinned]).dump(tmp_path / "lock.json")
+    assert Catalog.load(tmp_path / "lock.json").tools == {"crm_get": pinned}
+
+
+def test_a_server_that_cannot_be_checked_loses_its_tools_until_it_is_back() -> None:
+    catalog = Catalog([PinnedTool.from_live("crm", _tool())])
+    catalog.disable_server("erp", "down")
+    assert catalog.get("crm_get") is not None
+    catalog.disable_server("crm", "down")
+    assert catalog.get("crm_get") is None
     assert catalog.verify("crm", [_tool()]) == []
     assert catalog.get("crm_get") is not None
 

@@ -17,6 +17,7 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from . import secrets
+from .jsonutil import storable
 from .policy import Server
 
 log = logging.getLogger(__name__)
@@ -26,14 +27,22 @@ log = logging.getLogger(__name__)
 class BackendResult:
     ok: bool
     data: Any
+    # No answer came back. A write may have been carried out all the same.
+    unknown: bool = False
 
 
-def result_data(result: types.CallToolResult) -> Any:
+def result_data(result: types.CallToolResult, tool: str = "") -> Any:
     if isinstance(result.structured_content, dict):
-        return result.structured_content
+        return storable(result.structured_content)
     text = "\n".join(b.text for b in result.content if isinstance(b, types.TextContent))
+    if result.is_error:
+        # The MCP library puts the tool's name in front of the tool's own message. The
+        # instruction filter looks for tool names, so it would remove every error message.
+        prefix = f"Error executing tool {tool}"
+        text = "the tool failed" if text == prefix else text.removeprefix(f"{prefix}: ")
+    text = storable(text)
     try:
-        return json.loads(text)
+        return storable(json.loads(text))
     except ValueError:
         return {"text": text}
 
@@ -86,4 +95,4 @@ class Backends:
 
     async def call(self, server: str, tool: str, args: dict[str, Any]) -> BackendResult:
         result = await self._clients[server].call_tool(tool, args)
-        return BackendResult(ok=not result.is_error, data=result_data(result))
+        return BackendResult(ok=not result.is_error, data=result_data(result, tool))
