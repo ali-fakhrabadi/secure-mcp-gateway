@@ -86,17 +86,20 @@ The same read (`erp_get_order`) goes to the tool server directly and through the
 
 | One call at a time | p50 | p95 | p99 |
 |---|---:|---:|---:|
-| Direct | 6.9 ms | 9.6 ms | 11.2 ms |
-| Through the gateway | 25.7 ms | 34.3 ms | 37.7 ms |
-| **Added, per pair** | 18.8 ms | 27.1 ms | 31.8 ms |
+| Direct | 7.8 ms | 11.5 ms | 12.8 ms |
+| Through the gateway | 27.7 ms | 36.6 ms | 42.8 ms |
+| **Added, per pair** | 19.5 ms | 28.2 ms | 33.2 ms |
 
 | Ten calls at a time | Calls per second | p50 | p95 |
 |---|---:|---:|---:|
-| Direct | 337 | 27 ms | 42 ms |
-| Through the gateway | 63 | 111 ms | 411 ms |
+| Direct | 300 | 32 ms | 43 ms |
+| Through the gateway | 62 | 113 ms | 420 ms |
 
 The gateway commits a signed audit record before each call and another after it, and records are
 written one after another. That keeps the chain simple and is the bottleneck under parallel load.
 Next to a model call that takes seconds, the added time is small.
+
+Version 0.1.0 measured 18.8 ms p50 and 27.1 ms p95. Run in turns on the same machine, both versions
+added between 19.7 and 20.6 ms at the median, so the difference is within the noise.
 
 File: [`latency.json`](latency.json).

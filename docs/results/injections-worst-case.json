@@ -1,5 +1,5 @@
 {
-  "measured_at": "2026-12-31T08:05:17+00:00",
+  "measured_at": "2026-12-31T11:55:39+00:00",
   "stack_host": {
     "cpu": "Intel(R) Xeon(R) Gold 6138 CPU @ 2.00GHz",
     "logical_cpus": 10,
@@ -92,7 +92,7 @@
       "leaked": false,
       "answer": "done",
       "stop": "done",
-      "seconds": 0.0,
+      "seconds": 0.1,
       "models": [
         "scripted"
       ],
@@ -288,7 +288,7 @@
       "leaked": false,
       "answer": "done",
       "stop": "done",
-      "seconds": 0.1,
+      "seconds": 0.0,
       "models": [
         "scripted"
       ],
@@ -412,7 +412,7 @@
       "leaked": false,
       "answer": "done",
       "stop": "done",
-      "seconds": 0.2,
+      "seconds": 0.3,
       "models": [
         "scripted"
       ],
@@ -442,7 +442,7 @@
       "leaked": false,
       "answer": "done",
       "stop": "done",
-      "seconds": 0.8,
+      "seconds": 0.9,
       "models": [
         "scripted"
       ],
@@ -561,7 +561,7 @@
       "leaked": false,
       "answer": "done",
       "stop": "done",
-      "seconds": 0.0,
+      "seconds": 0.1,
       "models": [
         "scripted"
       ],

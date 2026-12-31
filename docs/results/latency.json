@@ -1,5 +1,5 @@
 {
-  "measured_at": "2026-12-31T08:06:38+00:00",
+  "measured_at": "2026-12-31T11:57:04+00:00",
   "stack_host": {
     "cpu": "Intel(R) Xeon(R) Gold 6138 CPU @ 2.00GHz",
     "logical_cpus": 10,
@@ -9,42 +9,42 @@
   "one_at_a_time": {
     "calls_each": 1000,
     "direct_ms": {
-      "p50": 6.89,
-      "p95": 9.61,
-      "p99": 11.21
+      "p50": 7.83,
+      "p95": 11.45,
+      "p99": 12.83
     },
     "gateway_ms": {
-      "p50": 25.69,
-      "p95": 34.29,
-      "p99": 37.7
+      "p50": 27.67,
+      "p95": 36.58,
+      "p99": 42.76
     },
     "added_ms_per_pair": {
-      "p50": 18.76,
-      "p95": 27.07,
-      "p99": 31.76
+      "p50": 19.49,
+      "p95": 28.2,
+      "p99": 33.24
     }
   },
   "ten_at_a_time": {
     "direct": {
       "calls": 1000,
       "workers": 10,
-      "calls_per_second": 337.0,
+      "calls_per_second": 300.4,
       "ms": {
-        "p50": 26.67,
-        "p95": 42.13,
-        "p99": 77.92
+        "p50": 31.7,
+        "p95": 42.63,
+        "p99": 80.05
       }
     },
     "gateway": {
       "calls": 1000,
       "workers": 10,
-      "calls_per_second": 62.6,
+      "calls_per_second": 62.5,
       "ms": {
-        "p50": 111.13,
-        "p95": 410.56,
-        "p99": 578.12
+        "p50": 112.94,
+        "p95": 419.73,
+        "p99": 668.19
       }
     }
   },
-  "audit_records_after": 13028
+  "audit_records_after": 114200
 }
