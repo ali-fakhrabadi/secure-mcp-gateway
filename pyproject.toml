@@ -1,0 +1,82 @@
+[project]
+name = "secure-mcp-gateway"
+version = "0.1.0"
+description = "A policy-enforcing MCP gateway between AI agents and business systems: permissions, human approval for every write, tamper-evident audit log."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [{ name = "Ali Fakhrabadi" }]
+dependencies = [
+    "mcp>=2.4,<3",
+    "psycopg[binary,pool]>=3.2",
+    "pydantic>=2.9",
+    "pyyaml>=6.0",
+    "jsonschema>=4.23",
+    "starlette>=1.0",
+    "uvicorn>=0.40",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.20",
+    "httpx2>=2.18",
+]
+
+[project.optional-dependencies]
+claude = ["anthropic>=2.20"]
+
+[project.scripts]
+gatewayctl = "secure_mcp_gateway.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=6.0",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "types-pyyaml",
+    "types-jsonschema",
+    "pip-audit>=2.7",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/secure_mcp_gateway", "src/business_systems", "src/agent_runner"]
+
+[tool.uv]
+# Only releases that have been public for at least a week.
+exclude-newer = "2026-12-24T00:00:00Z"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "evals"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "ASYNC", "SIM", "RUF", "PT", "C4"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/business_systems/seed.py" = ["E501"]
+"tests/**" = ["S101", "S105", "S106", "S108"]
+"evals/**" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+python_version = "3.12"
+packages = ["secure_mcp_gateway", "business_systems", "agent_runner"]
+mypy_path = "src"
+strict = true
+warn_unused_ignores = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+markers = ["integration: needs PostgreSQL (TEST_DATABASE_ADMIN_URL)"]
+
+[tool.coverage.run]
+branch = true
+source = ["secure_mcp_gateway", "business_systems", "agent_runner"]
