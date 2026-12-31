@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir --no-deps --require-hashes -r requirements.txt \
 COPY src ./src
 COPY evals ./evals
 COPY policy.yaml tools.lock.json ./
-COPY scripts/gatewayctl /usr/local/bin/gatewayctl
+COPY --chmod=755 scripts/gatewayctl /usr/local/bin/gatewayctl
 
 USER 10001
 CMD ["python", "-m", "secure_mcp_gateway.server"]
