@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, TypedDict, cast
 
 from pydantic import Field
 
@@ -23,11 +23,27 @@ Sku = Annotated[
 OrderStatus = Literal["open", "confirmed", "shipped", "cancelled"]
 
 
+class Product(TypedDict):
+    sku: str
+    name: str
+    price: float
+    unit_cost: float
+    stock: int
+    reorder_level: int
+    supplier_note: str | None
+
+
+class Products(TypedDict):
+    """Declared, so that the gateway can check the names of the fields it has to remove."""
+
+    products: list[Product]
+
+
 @server.tool(annotations=READ)
 async def erp_search_products(
     text: Annotated[str, Field(description="Part of a product name or code")] = "",
     below_reorder_level: bool = False,
-) -> dict[str, Any]:
+) -> Products:
     """Products with price, stock and reorder level."""
     rows = await store.read(
         "SELECT sku, name, price, unit_cost, stock, reorder_level, supplier_note "
@@ -35,7 +51,7 @@ async def erp_search_products(
         "AND (NOT %(low)s OR stock < reorder_level) ORDER BY sku",
         {"text": text, "like": f"%{text}%", "low": below_reorder_level},
     )
-    return {"products": rows}
+    return {"products": [cast(Product, row) for row in rows]}
 
 
 @server.tool(annotations=READ)

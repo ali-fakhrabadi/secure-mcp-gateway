@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+if TYPE_CHECKING:
+    from .catalog import PinnedTool
 
 Effect = Literal["allow", "approve"]
 
@@ -50,6 +54,10 @@ class Limits(_Strict):
     writes_per_session: Annotated[int, Field(ge=0)] = 10
     result_chars_per_session: Annotated[int, Field(gt=0)] = 400_000
     sessions_per_day: Annotated[int, Field(gt=0)] = 200
+    # The agent names its sessions, so these hold across all of them.
+    calls_per_day: Annotated[int, Field(gt=0)] = 2_000
+    writes_per_day: Annotated[int, Field(ge=0)] = 60
+    result_chars_per_day: Annotated[int, Field(gt=0)] = 5_000_000
 
 
 class Role(_Strict):
@@ -112,17 +120,32 @@ class Policy(_Strict):
     def limits_for(self, user: str) -> Limits:
         return self.roles[self.users[user].role].limits
 
-    def check_against(self, tools: dict[str, bool]) -> None:
-        """Compare with the pinned catalogue (tool name -> read-only?).
+    def check_against(self, tools: Mapping[str, PinnedTool]) -> None:
+        """Compare with the pinned catalogue.
 
         The one rule that cannot be configured away: a tool that can write is never 'allow'.
+        A limit on an argument the tool does not have would never apply, so it is an error. The
+        same goes for a field to remove, if the tool declares what its result contains.
         """
         problems = []
         for role_name, role in self.roles.items():
             for tool, rule in role.tools.items():
                 if tool not in tools:
                     problems.append(f"role {role_name!r}: {tool!r} is not in the pinned catalogue")
-                elif rule.effect == "allow" and not tools[tool]:
+                    continue
+                known = tools[tool].input_schema.get("properties", {})
+                problems += [
+                    f"role {role_name!r}: {tool!r} has no argument {name!r}"
+                    for name in rule.args
+                    if name not in known
+                ]
+                fields = tools[tool].result_fields
+                problems += [
+                    f"role {role_name!r}: the result of {tool!r} has no field {name!r}"
+                    for name in rule.redact_fields
+                    if fields and name not in fields
+                ]
+                if rule.effect == "allow" and not tools[tool].read_only:
                     problems.append(
                         f"role {role_name!r}: {tool!r} can write, so its effect must be 'approve'"
                     )

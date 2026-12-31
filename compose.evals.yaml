@@ -5,7 +5,7 @@ services:
     image: secure-mcp-gateway:local
     profiles: [evals]
     entrypoint: [python, -m]
-    networks: [agents, tools, data]
+    networks: [agents, model, tools, data]
     user: "${EVAL_UID:-10001}"
     volumes: ["./evals/out:/app/evals/out"]
     environment:

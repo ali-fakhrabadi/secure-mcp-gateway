@@ -19,7 +19,13 @@ _PATTERNS = [
     re.compile(
         r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.S
     ),
-    re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{12,}"),
+    re.compile(r"(?i)\bauthorization:\s*bearer\s+[A-Za-z0-9._~+/=-]{8,}"),
+    # Elsewhere the word is also plain English ("bearer certificates"), so the next word has to
+    # look like a token: a digit, mixed case or a symbol in it, or longer than words get.
+    re.compile(
+        r"\b(?i:bearer)\s+(?=[A-Za-z0-9._~+/=-]*(?:\d|[a-z][A-Z]|[_~+=])|[A-Za-z]{24})"
+        r"[A-Za-z0-9._~+/=-]{12,}"
+    ),
     re.compile(r"(?i)\b(postgres(?:ql)?://[^:/\s]+:)[^@\s]+(?=@)"),
 ]
 

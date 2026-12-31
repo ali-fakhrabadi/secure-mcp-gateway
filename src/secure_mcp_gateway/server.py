@@ -17,6 +17,7 @@ import uvicorn
 from mcp.server.context import ServerRequestContext
 from mcp.server.lowlevel import Server
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.shared.exceptions import MCPError
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
@@ -27,8 +28,9 @@ from . import __version__, secrets
 from .audit import AuditLog
 from .backends import Backends
 from .catalog import Catalog
-from .db import make_pool
+from .db import HealthCheck, make_pool
 from .jsonutil import canonical
+from .limits import LimitExceeded
 from .pipeline import STATUS_TOOL, Gateway, Reply
 from .policy import Policy, load_policy
 
@@ -100,7 +102,11 @@ def build_mcp(gateway: Gateway) -> Server[Any]:
     async def list_tools(
         ctx: ServerRequestContext[Any], params: types.PaginatedRequestParams | None
     ) -> types.ListToolsResult:
-        user = ctx.request.state.agent  # type: ignore[union-attr]
+        request: Request = ctx.request  # type: ignore[assignment]
+        try:
+            found = await gateway.list_tools(request.state.agent, _session_id(request))
+        except LimitExceeded as error:
+            raise MCPError(types.INVALID_REQUEST, str(error)) from None
         tools = [
             types.Tool(
                 name=tool.name,
@@ -109,7 +115,7 @@ def build_mcp(gateway: Gateway) -> Server[Any]:
                 input_schema=tool.input_schema,
                 annotations=types.ToolAnnotations(read_only_hint=tool.read_only),
             )
-            for tool, rule in gateway.visible_tools(user)
+            for tool, rule in found
         ]
         return types.ListToolsResult(tools=[*tools, _STATUS_TOOL_DEF])
 
@@ -122,10 +128,17 @@ def build_mcp(gateway: Gateway) -> Server[Any]:
         )
         return to_mcp(reply)
 
+    def input_schema(name: str) -> dict[str, Any] | None:
+        """For the library's check of `Mcp-Param-*` headers. Without this it would run
+        `list_tools` before every call, which costs the agent a second call."""
+        tool = gateway.catalog.get(name)
+        return None if tool is None else tool.input_schema
+
     return Server(
         "secure-mcp-gateway",
         version=__version__,
         instructions=INSTRUCTIONS,
+        get_tool_input_schema=input_schema,
         on_list_tools=list_tools,
         on_call_tool=call_tool,
     )
@@ -150,8 +163,12 @@ def build_app(
     backends = Backends(policy.servers)
     gateway = Gateway(policy=policy, catalog=catalog, pool=pool, backends=backends, audit=audit)
 
+    database = HealthCheck(pool)
+
     async def healthz(request: Request) -> Response:
-        return JSONResponse({"status": "ok", "disabled_tools": len(catalog.disabled)})
+        ok = await database.ok()
+        body = {"status": "ok" if ok else "no database", "disabled_tools": len(catalog.disabled)}
+        return JSONResponse(body, 200 if ok else 503)
 
     hosts = allowed_hosts or ["127.0.0.1:*", "localhost:*"]
     inner = build_mcp(gateway).streamable_http_app(
@@ -179,6 +196,7 @@ def _add_lifespan(app: Starlette, gateway: Gateway, pool: Any, backends: Backend
             await gateway.verify_catalog()
             jobs = [
                 asyncio.create_task(gateway.run_executor()),
+                asyncio.create_task(gateway.run_orphan_check()),
                 asyncio.create_task(gateway.run_catalog_check()),
             ]
             try:

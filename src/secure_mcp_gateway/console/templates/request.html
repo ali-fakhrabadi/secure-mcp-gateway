@@ -9,6 +9,7 @@
   <dt>Requested</dt><dd>{{ r.created_at.strftime("%Y-%m-%d %H:%M:%S %Z") }}</dd>
   <dt>Expires</dt><dd>{{ r.expires_at.strftime("%Y-%m-%d %H:%M:%S %Z") }}</dd>
   {% if r.operator %}<dt>Decided by</dt><dd>{{ r.operator }}{% if r.reason %}: {{ r.reason }}{% endif %}</dd>{% endif %}
+  {% if r.resolved_by %}<dt>Outcome checked by</dt><dd>{{ r.resolved_by }}{% if r.resolution_note %}: {{ r.resolution_note }}{% endif %}</dd>{% endif %}
 </dl>
 {% if r.risk_notes %}
 <section class="risk">
@@ -28,6 +29,19 @@
   <div class="actions">
     <button class="primary" name="decision" value="approve">Approve</button>
     <button class="danger" name="decision" value="deny">Deny</button>
+  </div>
+</form>
+{% endif %}
+{% if r.status == "unknown" %}
+<h2>Was it carried out?</h2>
+<p>The business system did not confirm this action. Look there first. The agent cannot repeat the request until you answer.</p>
+<form method="post" action="/requests/{{ r.id }}/resolve" class="decide">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="note">Note</label>
+  <input id="note" name="note" maxlength="500">
+  <div class="actions">
+    <button class="primary" name="outcome" value="done">It was carried out</button>
+    <button class="danger" name="outcome" value="not_done">It was not</button>
   </div>
 </form>
 {% endif %}

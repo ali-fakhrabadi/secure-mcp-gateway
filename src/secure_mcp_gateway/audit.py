@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from .db import Conn, Row
-from .jsonutil import canonical
+from .jsonutil import canonical, storable
 from .secrets import scrub
 
 GENESIS = "0" * 64
@@ -35,7 +35,7 @@ class AuditLog:
         """Add one record inside the caller's transaction."""
         body = {k: v for k, v in fields.items() if v is not None}
         at = datetime.now(UTC).isoformat(timespec="milliseconds")
-        record = canonical(scrub({"event": event, "at": at, **body}))
+        record = canonical(scrub(storable({"event": event, "at": at, **body})))
         # One writer at a time, so sequence numbers have no gaps and the chain has no forks.
         await conn.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK,))
         cursor = await conn.execute(
@@ -59,10 +59,12 @@ class ChainReport:
     problem: str = ""
 
 
-async def _rows(conn: Conn) -> AsyncGenerator[Row]:
+async def _rows(conn: Conn, first: int) -> AsyncGenerator[Row]:
     async with conn.transaction(), conn.cursor(name="audit_verify") as cursor:
         await cursor.execute(
-            "SELECT seq, record, prev_hash, hash FROM gateway.audit_log ORDER BY seq"
+            "SELECT seq, record, prev_hash, hash FROM gateway.audit_log WHERE seq >= %s "
+            "ORDER BY seq",
+            (first,),
         )
         async for row in cursor:
             yield row
@@ -74,11 +76,31 @@ async def verify_chain(conn: Conn, log: AuditLog, *, expected_head: str = "") ->
     Records cut off the end leave a shorter but valid chain. To detect that, keep the head hash
     somewhere else and pass it as `expected_head`: it must still appear in the chain.
     """
-    prev, count, head_seen = GENESIS, 0, not expected_head
+    return await _walk(conn, log, first=1, expected_head=expected_head)
+
+
+async def verify_tail(
+    conn: Conn, log: AuditLog, checked: ChainReport, *, again: int = 200
+) -> ChainReport:
+    """Check the last `again` records of an earlier good report and everything after them.
+
+    A change further back is only found by `verify_chain`.
+    """
+    if not checked.records:
+        return await verify_chain(conn, log)
+    first = max(1, checked.records - again + 1)
+    return await _walk(conn, log, first=first, expected_head=checked.head)
+
+
+async def _walk(conn: Conn, log: AuditLog, *, first: int, expected_head: str) -> ChainReport:
+    prev, count, head_seen = GENESIS, first - 1, not expected_head
     # Closed explicitly, because a broken chain leaves the loop early.
-    async with aclosing(_rows(conn)) as rows:
+    async with aclosing(_rows(conn, first)) as rows:
         async for row in rows:
             count += 1
+            if count == first > 1:
+                # Its signature covers this value, so it cannot have been changed either.
+                prev = row["prev_hash"]
             if row["seq"] != count:
                 return ChainReport(False, count, prev, f"record {count} is missing")
             if row["prev_hash"] != prev:

@@ -11,7 +11,10 @@ and it may follow all of them. The gateway must be safe even then.
 | Agent approves its own request | No such tool; the gateway's database role cannot insert decisions |
 | Approved call is swapped or repeated | The decision covers a hash of the arguments and works once |
 | Hidden recipient or hidden text | Unknown arguments and invisible characters are refused |
-| Operator flooded with requests | Six writes per session; the console shows if the session read suspicious text |
+| Operator flooded with requests | Six writes per session and 60 per day; a refused action cannot be filed again in the session; the console shows if the agent read suspicious text |
+| Agent starts new sessions to get around limits or warnings | Budgets per day; warnings follow the agent for 24 hours |
+| Agent fills the audit log | Calls over the rate limit are counted, not recorded one by one |
+| A write is repeated because its answer was lost | Marked `unknown` and blocked until an operator has checked |
 | Tool server changes a tool's description | Pinned definitions; a changed tool is switched off |
 | Someone edits the log | Append-only triggers, and signatures that show it if triggers were bypassed |
 | Secret in a log or an argument | Masked in logs and records; arguments with credentials are refused |
@@ -31,5 +34,12 @@ and it may follow all of them. The gateway must be safe even then.
   new history. Store the head hash somewhere they do not control.
 - **One gateway process.** Audit records are written one after another, which limits throughput (see
   the [results](results/README.md)).
+- **One approver is enough.** There is no two-person rule and no approval limit by amount or tool.
+  Add one before you put payments or similar actions behind the gateway.
+- **A model needs a connection.** The demo agent has a second network to reach its language model, so
+  an agent that was taken over could send data out there. Allow only the model's address in your
+  firewall or an outgoing proxy.
+- **The log keeps full arguments,** which can include personal data, and nothing deletes them. See
+  [Audit log](architecture.md#audit-log).
 - **No TLS and no single sign-on.** Tokens come from the environment. Put a TLS proxy in front, and
   connect your identity provider, before using it outside one machine.

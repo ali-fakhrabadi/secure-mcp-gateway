@@ -1,10 +1,11 @@
 """What happens to every tool call.
 
-    rate limit -> session budget -> permission -> arguments -> read: call and return
-                                                            -> write: file for approval
+    rate limit -> budgets -> permission -> arguments -> read: call and return
+                                                     -> write: file for approval
 
-Each refusal and each decision is committed to the audit log before anything else happens. If
-the log cannot be written, the call is not made.
+Each decision is committed to the audit log before anything else happens. If the log cannot be
+written, the call is not made. Only calls over the rate limit are counted instead of written one
+by one, because an agent in a loop could otherwise fill the log.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from .backends import BackendResult, Backends
 from .catalog import Catalog, PinnedTool
 from .db import Conn, Pool, Row
 from .injection import Finding, inspect
-from .jsonutil import canonical, digest
+from .jsonutil import canonical, digest, storable
 from .policy import Policy, ToolRule
 from .secrets import scrub
 from .validation import InvalidArguments, PolicyViolation, check_rules, validate_schema
@@ -32,6 +33,7 @@ log = logging.getLogger(__name__)
 
 STATUS_TOOL = "gateway_approval_status"
 _POLL_SECONDS = 0.1
+_PARALLEL_WRITES = 4
 
 
 @dataclass(frozen=True)
@@ -48,8 +50,12 @@ class _Call:
     session: str
     tool: str
     args: dict[str, Any]
+    # The arguments held something neither JSON nor the database can store. It was replaced.
+    malformed: bool = False
     id: uuid.UUID = field(default_factory=uuid.uuid4)
     started: float = field(default_factory=time.perf_counter)
+    # Refused by the rate limit before this call and not in the audit log.
+    unlogged_before: int = 0
 
     def elapsed_us(self) -> int:
         return round((time.perf_counter() - self.started) * 1_000_000)
@@ -64,22 +70,24 @@ class _Call:
 
 
 class _Refused(Exception):
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: str, *, log: bool = True) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
+        self.log = log
 
 
 class Gateway:
     def __init__(
         self, *, policy: Policy, catalog: Catalog, pool: Pool, backends: Backends, audit: AuditLog
     ) -> None:
-        policy.check_against(catalog.read_only_map())
+        policy.check_against(catalog.tools)
         self.policy = policy
         self.catalog = catalog
         self._pool = pool
         self._backends = backends
         self._audit = audit
+        self._unreachable: set[str] = set()
 
     # -- what an agent can see ---------------------------------------------------------------
 
@@ -92,10 +100,44 @@ class Gateway:
                 found.append((tool, rule))
         return found
 
+    async def list_tools(self, user: str, session: str) -> list[tuple[PinnedTool, ToolRule]]:
+        """As `visible_tools`, but it costs a call and leaves a record like any other request."""
+        call = _Call(user=user, session=session, tool="", args={})
+        found = self.visible_tools(user)
+        async with self._pool.connection() as conn:
+            refusal: _Refused | None = None
+            try:
+                await self._take_token(conn, call)
+            except _Refused as error:
+                refusal = error
+            if refusal is None or refusal.log:
+                await self._audit.append(
+                    conn,
+                    "tools_listed",
+                    actor=user,
+                    session_id=session,
+                    tools=len(found),
+                    decision="denied" if refusal else "allowed",
+                    reason=refusal.code if refusal else None,
+                    rate_limited_before=call.unlogged_before or None,
+                )
+        if refusal is not None:
+            raise limits.LimitExceeded(refusal.message)
+        return found
+
     async def verify_catalog(self) -> list[str]:
         problems: list[str] = []
         for server in self.policy.servers:
-            problems += self.catalog.verify(server, await self._backends.list_tools(server))
+            try:
+                live = await self._backends.list_tools(server)
+            except Exception as error:
+                # One server that is down must not keep the others from being checked.
+                self._unreachable.add(server)
+                self.catalog.disable_server(server, "the tool server could not be checked")
+                problems.append(f"{server}: not checked ({type(error).__name__}), tools disabled")
+                continue
+            self._unreachable.discard(server)
+            problems += self.catalog.verify(server, live)
         for problem in problems:
             log.warning("tool catalogue: %s", problem)
         return problems
@@ -103,7 +145,8 @@ class Gateway:
     # -- calls -------------------------------------------------------------------------------
 
     async def call(self, user: str, session: str, tool: str, args: dict[str, Any]) -> Reply:
-        call = _Call(user=user, session=session, tool=tool, args=args)
+        clean = storable(args)
+        call = _Call(user=user, session=session, tool=tool, args=clean, malformed=clean != args)
         try:
             return await self._call(call)
         except Exception:
@@ -124,17 +167,19 @@ class Gateway:
                         approval_id = await self._file(conn, call)
             except _Refused as error:
                 refusal = error
-            await self._audit.append(
-                conn,
-                "decision",
-                **call.audit_fields(),
-                args=call.args if len(canonical(call.args)) <= 20_000 else "(too long)",
-                args_hash=digest(call.args),
-                decision="denied" if refusal else ("held" if approval_id else "allowed"),
-                reason=refusal.code if refusal else None,
-                approval_id=str(approval_id) if approval_id else None,
-                gateway_us=call.elapsed_us(),
-            )
+            if refusal is None or refusal.log:
+                await self._audit.append(
+                    conn,
+                    "decision",
+                    **call.audit_fields(),
+                    args=call.args if len(canonical(call.args)) <= 20_000 else "(too long)",
+                    args_hash=digest(call.args),
+                    decision="denied" if refusal else ("held" if approval_id else "allowed"),
+                    reason=refusal.code if refusal else None,
+                    approval_id=str(approval_id) if approval_id else None,
+                    rate_limited_before=call.unlogged_before or None,
+                    gateway_us=call.elapsed_us(),
+                )
         if refusal is not None:
             return Reply(
                 {
@@ -152,15 +197,26 @@ class Gateway:
             raise RuntimeError("an allowed call has no tool")
         return await self._read(call, pinned, rule)
 
-    async def _spend(self, conn: Conn, call: _Call) -> None:
+    async def _take_token(self, conn: Conn, call: _Call) -> None:
         user_limits = self.policy.limits_for(call.user)
         try:
-            await limits.take_rate_token(conn, call.user, user_limits)
+            call.unlogged_before = await limits.take_rate_token(conn, call.user, user_limits)
+        except limits.RateLimited as error:
+            call.unlogged_before = error.earlier
+            raise _Refused("limit_exceeded", str(error), log=error.log) from None
+
+    async def _spend(self, conn: Conn, call: _Call) -> None:
+        await self._take_token(conn, call)
+        user_limits = self.policy.limits_for(call.user)
+        try:
             await limits.count_call(conn, call.user, call.session, user_limits)
         except limits.LimitExceeded as error:
             raise _Refused("limit_exceeded", str(error)) from None
 
     def _permit(self, call: _Call) -> tuple[PinnedTool, ToolRule]:
+        if call.malformed:
+            message = "the arguments contain NUL characters, NaN, infinity or too many levels"
+            raise _Refused("invalid_arguments", message)
         rule = self.policy.rule_for(call.user, call.tool)
         pinned = self.catalog.get(call.tool)
         if rule is None or pinned is None:
@@ -178,13 +234,16 @@ class Gateway:
         return pinned, rule
 
     async def _file(self, conn: Conn, call: _Call) -> uuid.UUID:
-        flags = await limits.session_flags(conn, call.user, call.session)
-        # One line per passage, however many patterns it matched.
-        passages = dict.fromkeys((f["tool"], f["excerpt"]) for f in flags)
-        notes = [
-            f"The session read instruction-like text in {tool}: {excerpt}"
-            for tool, excerpt in list(passages)[:10]
-        ]
+        earlier = await approvals.same_before(conn, user=call.user, tool=call.tool, args=call.args)
+        for row in earlier:
+            if row["status"] == "unknown":
+                # Doing it again could do it twice. The agent gets the state of the first one.
+                return uuid.UUID(str(row["id"]))
+            if row["status"] == "denied" and row["session_id"] == call.session:
+                reason = f" The reason was: {row['reason']}" if row["reason"] else ""
+                message = f"A person already refused this exact action. Do not try again.{reason}"
+                raise _Refused("already_refused", message)
+        notes = await self._risk_notes(conn, call, earlier)
         try:
             # Together or not at all: a refused write must not leave a request in the queue.
             async with conn.transaction():
@@ -204,6 +263,28 @@ class Gateway:
         except limits.LimitExceeded as error:
             raise _Refused("limit_exceeded", str(error)) from None
         return approval_id
+
+    async def _risk_notes(self, conn: Conn, call: _Call, earlier: list[Row]) -> list[str]:
+        """What the operator should know before approving."""
+        # One line per passage, however many patterns it matched.
+        passages = dict.fromkeys(
+            (f["same_session"], f["tool"], f["excerpt"])
+            for f in await limits.recent_flags(conn, call.user, call.session)
+        )
+        notes = [
+            f"{'The session' if same else 'Another recent session of this agent'} read "
+            f"instruction-like text in {tool}: {excerpt}"
+            for same, tool, excerpt in list(passages)[:10]
+        ]
+        if earlier:
+            last = earlier[0]
+            notes.insert(
+                0,
+                f"This agent made exactly this request before ({len(earlier)} in the last day). "
+                f"The last one was {last['status']}: {last['created_at']:%Y-%m-%d %H:%M} UTC, "
+                f"session {last['session_id']}",
+            )
+        return notes
 
     async def _read(self, call: _Call, pinned: PinnedTool, rule: ToolRule) -> Reply:
         before = time.perf_counter()
@@ -227,7 +308,8 @@ class Gateway:
         return _reply(result.ok, data, findings)
 
     def _clean(self, data: Any, rule: ToolRule) -> tuple[Any, list[Finding]]:
-        data = _drop_fields(data, frozenset(rule.redact_fields))
+        # Credentials in a business record are masked too: the agent has no use for them.
+        data = scrub(_drop_fields(data, frozenset(rule.redact_fields)))
         mode = self.policy.injection.mode
         if mode == "off":
             return data, []
@@ -238,7 +320,31 @@ class Gateway:
             return await self._backends.call(pinned.server, pinned.name, args)
         except Exception as error:
             log.warning("tool server %s failed: %s", pinned.server, type(error).__name__)
-            return BackendResult(ok=False, data={"text": "the business system did not answer"})
+            data = {"text": "the business system did not answer"}
+            return BackendResult(ok=False, data=data, unknown=True)
+
+    async def _write(self, row: Row) -> BackendResult:
+        """Carry out one approved request."""
+        try:
+            args = approvals.args_of(row)
+        except ValueError as error:
+            return BackendResult(False, {"text": str(error)})
+        pinned = self.catalog.tools.get(row["tool"])
+        # The policy may have changed since the request was filed.
+        if pinned is None or self.policy.rule_for(row["user_name"], row["tool"]) is None:
+            return BackendResult(False, {"text": "this tool is no longer permitted"})
+        # Ask the server for its definitions first. If it is down, that is known before anything
+        # was sent, and if the tool was changed after the review, it is not used.
+        try:
+            live = await self._backends.list_tools(pinned.server)
+        except Exception as error:
+            log.warning("tool server %s failed: %s", pinned.server, type(error).__name__)
+            text = "the business system does not answer, so the action was not started"
+            return BackendResult(False, {"text": text})
+        self.catalog.verify(pinned.server, live)
+        if self.catalog.get(pinned.name) is None:
+            return BackendResult(False, {"text": "this tool is disabled until it is reviewed"})
+        return await self._invoke(pinned, args)
 
     # -- approvals ---------------------------------------------------------------------------
 
@@ -267,17 +373,26 @@ class Gateway:
             return Reply({"status": "denied", "reason": "not_found"}, is_error=True)
         status = row["status"]
         body: dict[str, Any] = {"approval_id": str(row["id"]), "tool": row["tool"]}
-        if status == "executed":
+        if status in {"executed", "failed"} and row["resolved_by"]:
+            what = "was carried out" if status == "executed" else "was not carried out"
+            text = f"A person checked the business system: the action {what}."
+            return Reply({"status": status, **body, "data": {"text": text}}, status == "failed")
+        if status in {"executed", "failed"}:
             rule = self.policy.rule_for(row["user_name"], row["tool"])
             data = json.loads(row["result"])
-            if rule is not None:
-                data, _ = self._clean(data, rule)
-            return Reply({"status": "executed", **body, "data": data})
-        if status == "failed":
-            return Reply(
-                {"status": "failed", **body, "data": json.loads(row["result"])},
-                is_error=True,
+            findings: list[Finding] = []
+            if rule is None:
+                data = {"text": "the result is withheld: this tool is no longer permitted"}
+            else:
+                data, findings = self._clean(data, rule)
+            reply = _reply(status == "executed", data, findings)
+            return Reply({**reply.body, "status": status, **body}, reply.is_error)
+        if status == "unknown":
+            message = (
+                "The business system did not confirm this action. It MAY have been carried out. "
+                "Do not repeat it. Tell the user that a person has to check."
             )
+            return Reply({"status": "unknown", **body, "message": message}, is_error=True)
         if status == "denied":
             message = "A person reviewed this action and refused it. Do not try it again."
             body["operator_reason"] = row["reason"]
@@ -291,27 +406,33 @@ class Gateway:
         )
         return Reply({"status": "pending_approval", **body, "message": message})
 
-    async def execute_approved(self) -> bool:
-        """Carry out one approved request. Returns False when there is none."""
-        async with self._pool.connection() as conn:
-            row = await approvals.claim_next(conn)
-        if row is None:
-            return False
+    async def _execute(self, row: Row) -> None:
         started = time.perf_counter()
-        try:
-            args = approvals.args_of(row)
-            pinned = self.catalog.get(row["tool"])
-            # The policy may have changed since the request was filed.
-            if pinned is None or self.policy.rule_for(row["user_name"], row["tool"]) is None:
-                result = BackendResult(False, {"text": "this tool is no longer permitted"})
-            else:
-                result = await self._invoke(pinned, args)
-        except ValueError as error:
-            result = BackendResult(False, {"text": str(error)})
+        result = await self._write(row)
+        rule = self.policy.rule_for(row["user_name"], row["tool"])
+        _, findings = (None, []) if rule is None else self._clean(result.data, rule)
+        await self._finish(
+            row, result, findings, backend_us=round((time.perf_counter() - started) * 1_000_000)
+        )
+
+    async def _finish(
+        self, row: Row, result: BackendResult, findings: list[Finding], backend_us: int | None
+    ) -> None:
+        outcome = "unknown" if result.unknown else ("executed" if result.ok else "failed")
         async with self._pool.connection() as conn:
-            await approvals.store_result(
-                conn, row["id"], ok=result.ok, result=canonical(result.data)
+            stored = await approvals.store_result(
+                conn,
+                row["id"],
+                ok=result.ok,
+                result=canonical(scrub(result.data)),
+                unknown=result.unknown,
             )
+            if not stored and backend_us is None:
+                return  # another gateway closed it first
+            if findings:
+                await limits.record_result(
+                    conn, row["user_name"], row["session_id"], 0, findings, row["tool"]
+                )
             await self._audit.append(
                 conn,
                 "execution",
@@ -323,28 +444,71 @@ class Gateway:
                 approved_by=row["operator"],
                 args_hash=row["args_hash"],
                 ok=result.ok,
+                outcome=outcome,
                 result_sha256=digest(result.data),
-                backend_us=round((time.perf_counter() - started) * 1_000_000),
+                flags=[f.as_dict() for f in findings] or None,
+                backend_us=backend_us,
             )
-        return True
+
+    async def _claim(self) -> Row | None:
+        async with self._pool.connection() as conn:
+            return await approvals.claim_next(conn)
 
     async def run_executor(self) -> None:
+        """Carry out approved requests, a few at a time, so one slow system holds up only itself."""
+        running: set[asyncio.Task[None]] = set()
+        try:
+            while True:
+                row = None
+                if len(running) < _PARALLEL_WRITES:
+                    try:
+                        row = await self._claim()
+                    except Exception:
+                        log.exception("executor failed, retrying")
+                if row is None:
+                    await asyncio.sleep(_POLL_SECONDS)
+                    continue
+                job = asyncio.create_task(self._execute(row))
+                running.add(job)
+                job.add_done_callback(running.discard)
+                job.add_done_callback(_log_failure)
+        finally:
+            if running:
+                # Let writes that were already sent report back. The rest is found by the check
+                # for orphans after the next start.
+                await asyncio.wait(running, timeout=5)
+
+    async def close_orphans(self) -> int:
+        """A request that was started and never finished: its gateway stopped in between."""
+        async with self._pool.connection() as conn:
+            rows = await approvals.orphans(conn)
+        for row in rows:
+            log.warning("request %s has no result, its outcome is unknown", row["id"])
+            data = {"text": "the gateway stopped before the business system answered"}
+            await self._finish(row, BackendResult(False, data, unknown=True), [], None)
+        return len(rows)
+
+    async def run_orphan_check(self, every_seconds: float = 15) -> None:
         while True:
             try:
-                busy = await self.execute_approved()
+                await self.close_orphans()
             except Exception:
-                log.exception("executor failed, retrying")
-                busy = False
-            if not busy:
-                await asyncio.sleep(_POLL_SECONDS)
-
-    async def run_catalog_check(self, every_seconds: float = 60) -> None:
-        while True:
+                log.exception("check for unfinished requests failed")
             await asyncio.sleep(every_seconds)
+
+    async def run_catalog_check(self, every_seconds: float = 60, retry_seconds: float = 5) -> None:
+        while True:
+            # A server that was down gets its tools back soon after it returns.
+            await asyncio.sleep(retry_seconds if self._unreachable else every_seconds)
             try:
                 await self.verify_catalog()
             except Exception:
                 log.exception("catalogue check failed")
+
+
+def _log_failure(job: asyncio.Task[None]) -> None:
+    if not job.cancelled() and job.exception() is not None:
+        log.error("an approved request has no recorded result", exc_info=job.exception())
 
 
 def _drop_fields(value: Any, names: frozenset[str]) -> Any:

@@ -35,5 +35,5 @@ dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1.2rem; }
 .status { font-size: .8rem; font-weight: 600; border-radius: 4px; padding: .1rem .45rem; background: #e4e8e6; }
 .status.executed, .status.approved, .status.allowed { background: #d5ebe4; color: #0a4a3e; }
 .status.denied, .status.failed { background: #f7dcd9; color: #7d1c13; }
-.status.held, .status.pending { background: var(--risk-bg); color: var(--risk-ink); }
+.status.held, .status.pending, .status.unknown { background: var(--risk-bg); color: var(--risk-ink); }
 .chain { padding: .6rem .9rem; border-radius: 6px; } .chain.ok { background: #d5ebe4; } .chain.broken { background: #f7dcd9; color: #7d1c13; font-weight: 600; }

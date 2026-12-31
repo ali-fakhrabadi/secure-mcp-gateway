@@ -1,6 +1,6 @@
 [project]
 name = "secure-mcp-gateway"
-version = "0.1.0"
+version = "0.1.1"
 description = "A policy-enforcing MCP gateway between AI agents and business systems: permissions, human approval for every write, tamper-evident audit log."
 readme = "README.md"
 requires-python = ">=3.12"

@@ -409,7 +409,17 @@
         }
       },
       "read_only": true,
-      "fingerprint": "49388f0051b3fc5d27fbdc3a83067d4fac6032e4080f2f3d4b3a79dc6b98e1b6"
+      "fingerprint": "31a51ffb4bd1427ae0bc642e76c2f78b78b227eecc16c5eb4d8e1e197d1d8b7a",
+      "result_fields": [
+        "name",
+        "price",
+        "products",
+        "reorder_level",
+        "sku",
+        "stock",
+        "supplier_note",
+        "unit_cost"
+      ]
     },
     {
       "name": "erp_update_order_status",
