@@ -42,11 +42,17 @@ async def cmd_migrate(_: argparse.Namespace) -> int:
 
 async def cmd_policy_check(_: argparse.Namespace) -> int:
     policy = load_policy(POLICY)
-    policy.check_against(Catalog.load(LOCK).read_only_map())
+    catalog = Catalog.load(LOCK)
+    policy.check_against(catalog.tools)
     for name, user in policy.users.items():
         rules = policy.roles[user.role].tools.values()
         held = sum(r.effect == "approve" for r in rules)
         print(f"{name}: role {user.role}, {len(rules)} tools, {held} need approval")
+    for role_name, role in policy.roles.items():
+        for tool, rule in role.tools.items():
+            if rule.redact_fields and not catalog.tools[tool].result_fields:
+                fields = ", ".join(rule.redact_fields)
+                print(f"warning: {role_name}: {tool} declares no fields, cannot check {fields}")
     print("policy is valid")
     return 0
 

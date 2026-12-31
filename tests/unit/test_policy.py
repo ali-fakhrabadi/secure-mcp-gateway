@@ -23,7 +23,7 @@ def catalog() -> Catalog:
 
 
 def test_shipped_policy_is_valid(catalog: Catalog) -> None:
-    load_policy(ROOT / "policy.yaml").check_against(catalog.read_only_map())
+    load_policy(ROOT / "policy.yaml").check_against(catalog.tools)
 
 
 def test_every_write_tool_of_every_role_needs_approval(raw: Any, catalog: Catalog) -> None:
@@ -35,13 +35,29 @@ def test_every_write_tool_of_every_role_needs_approval(raw: Any, catalog: Catalo
 def test_a_write_can_never_be_allowed_without_approval(raw: Any, catalog: Catalog) -> None:
     raw["roles"]["sales"]["tools"]["crm_send_email"]["effect"] = "allow"
     with pytest.raises(PolicyError, match="can write"):
-        Policy.model_validate(raw).check_against(catalog.read_only_map())
+        Policy.model_validate(raw).check_against(catalog.tools)
 
 
 def test_unknown_tool_in_policy_is_refused(raw: Any, catalog: Catalog) -> None:
     raw["roles"]["sales"]["tools"]["crm_delete_everything"] = {"effect": "approve"}
     with pytest.raises(PolicyError, match="not in the pinned catalogue"):
-        Policy.model_validate(raw).check_against(catalog.read_only_map())
+        Policy.model_validate(raw).check_against(catalog.tools)
+
+
+def test_a_limit_on_an_argument_the_tool_does_not_have_is_refused(
+    raw: Any, catalog: Catalog
+) -> None:
+    rule = raw["roles"]["sales"]["tools"]["crm_send_email"]
+    rule["args"] = {"recipient": rule["args"]["to"]}
+    with pytest.raises(PolicyError, match="has no argument 'recipient'"):
+        Policy.model_validate(raw).check_against(catalog.tools)
+
+
+def test_a_misspelt_field_to_remove_is_refused(raw: Any, catalog: Catalog) -> None:
+    assert "unit_cost" in catalog.tools["erp_search_products"].result_fields
+    raw["roles"]["sales"]["tools"]["erp_search_products"]["redact_fields"] = ["unit_costs"]
+    with pytest.raises(PolicyError, match="has no field 'unit_costs'"):
+        Policy.model_validate(raw).check_against(catalog.tools)
 
 
 def test_unnamed_tools_and_users_get_nothing(raw: Any) -> None:

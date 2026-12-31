@@ -37,6 +37,9 @@ roles:
       writes_per_session: 6
       result_chars_per_session: 200000
       sessions_per_day: 500
+      # The agent names its sessions. These hold across all of them.
+      calls_per_day: 2000
+      writes_per_day: 60
     tools:
       crm_search_leads: { effect: allow }
       crm_get_lead: { effect: allow }
@@ -78,7 +81,7 @@ roles:
       tasks_add_comment: { effect: approve }
 
   operations:
-    limits: { calls_per_minute: 60, burst: 20, calls_per_session: 60, writes_per_session: 6, sessions_per_day: 500 }
+    limits: { calls_per_minute: 60, burst: 20, calls_per_session: 60, writes_per_session: 6, sessions_per_day: 500, calls_per_day: 2000, writes_per_day: 60 }
     tools:
       erp_search_products: { effect: allow }
       erp_list_orders: { effect: allow }
@@ -98,7 +101,7 @@ roles:
       tasks_add_comment: { effect: approve }
 
   reporting:
-    limits: { calls_per_minute: 30, burst: 10, calls_per_session: 40, writes_per_session: 0, sessions_per_day: 200 }
+    limits: { calls_per_minute: 30, burst: 10, calls_per_session: 40, writes_per_session: 0, sessions_per_day: 200, calls_per_day: 1000, writes_per_day: 0 }
     tools:
       crm_search_leads: { effect: allow }
       erp_search_products: { effect: allow, redact_fields: [unit_cost, supplier_note] }

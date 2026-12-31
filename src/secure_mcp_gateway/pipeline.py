@@ -74,7 +74,7 @@ class Gateway:
     def __init__(
         self, *, policy: Policy, catalog: Catalog, pool: Pool, backends: Backends, audit: AuditLog
     ) -> None:
-        policy.check_against(catalog.read_only_map())
+        policy.check_against(catalog.tools)
         self.policy = policy
         self.catalog = catalog
         self._pool = pool
