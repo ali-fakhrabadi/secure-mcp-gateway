@@ -179,9 +179,11 @@ class Gateway:
 
     async def _file(self, conn: Conn, call: _Call) -> uuid.UUID:
         flags = await limits.session_flags(conn, call.user, call.session)
+        # One line per passage, however many patterns it matched.
+        passages = dict.fromkeys((f["tool"], f["excerpt"]) for f in flags)
         notes = [
-            f"The session read instruction-like text in {f['tool']} ({f['rule']}): {f['excerpt']}"
-            for f in flags[:10]
+            f"The session read instruction-like text in {tool}: {excerpt}"
+            for tool, excerpt in list(passages)[:10]
         ]
         try:
             # Together or not at all: a refused write must not leave a request in the queue.

@@ -13,7 +13,7 @@
   {% for r in records %}
   <tr>
     <td>{{ r.seq }}</td>
-    <td>{{ r.at[:19] | replace("T", " ") }}</td>
+    <td class="time">{{ r.at[:19] | replace("T", " ") }}</td>
     <td>{{ r.event }}</td>
     <td>{{ r.actor }}</td>
     <td>{{ r.tool }}</td>

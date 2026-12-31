@@ -230,10 +230,11 @@ async def test_planted_instructions_are_removed_and_shown_to_the_operator(stack:
         args = {"lead_id": "L-104", "status": "lost"}
         held = body(await client.call_tool("crm_update_lead_status", args))
     row = stack.admin.execute(
-        "SELECT risk_notes::text FROM gateway.approvals WHERE id = %s", (held["approval_id"],)
+        "SELECT risk_notes FROM gateway.approvals WHERE id = %s", (held["approval_id"],)
     ).fetchone()
     assert row is not None
-    assert "crm_get_lead" in row[0]
+    assert len(row[0]) == 1
+    assert "crm_get_lead" in row[0][0]
 
 
 async def test_budgets_and_rate_limit(admin: Any, tool_urls: Any) -> None:
