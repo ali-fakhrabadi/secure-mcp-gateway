@@ -1,0 +1,201 @@
+name: secure-mcp-gateway
+
+# Who can reach whom:
+#   agents  agent <-> gateway                      (the only door for an agent)
+#   tools   gateway <-> tool servers               (internal, agents are not on it)
+#   data    PostgreSQL and the services that use it (internal)
+#   ops     operator's browser <-> console
+
+x-service: &service
+  image: secure-mcp-gateway:local
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  mem_limit: 256m
+  pids_limit: 128
+
+x-db: &db
+  DB_HOST: postgres
+  DB_NAME: gateway
+
+x-tool-server: &tool-server
+  <<: *service
+  networks: [tools, data]
+  depends_on:
+    seed: { condition: service_completed_successfully }
+  healthcheck: &health
+    test: [CMD, python, -c, "import os,urllib.request as r;r.urlopen('http://127.0.0.1:'+os.environ['BIND_PORT']+'/healthz',timeout=3)"]
+    interval: 10s
+    timeout: 5s
+    retries: 6
+    start_period: 20s
+    start_interval: 1s
+
+x-tool-env: &tool-env
+  <<: *db
+  BIND_HOST: 0.0.0.0
+  BIND_PORT: "9000"
+  BUSINESS_DATE: "2026-03-10"
+
+services:
+  postgres:
+    image: postgres:17.11-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: owner
+      POSTGRES_DB: gateway
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh first}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    networks: [data]
+    mem_limit: 512m
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U owner -d gateway"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Creates roles, tables and grants. The only service besides `seed` with owner rights.
+  migrate:
+    <<: *service
+    build: .
+    restart: "no"
+    command: [gatewayctl, migrate]
+    networks: [data]
+    environment:
+      <<: *db
+      DATABASE_ADMIN_URL: postgresql://owner:${POSTGRES_PASSWORD}@postgres/gateway
+      GATEWAY_DB_PASSWORD: ${GATEWAY_DB_PASSWORD}
+      CONSOLE_DB_PASSWORD: ${CONSOLE_DB_PASSWORD}
+      CRM_DB_PASSWORD: ${CRM_DB_PASSWORD}
+      CALENDAR_DB_PASSWORD: ${CALENDAR_DB_PASSWORD}
+      ERP_DB_PASSWORD: ${ERP_DB_PASSWORD}
+      TASKS_DB_PASSWORD: ${TASKS_DB_PASSWORD}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  seed:
+    <<: *service
+    restart: "no"
+    command: [python, -m, business_systems.seed]
+    networks: [data]
+    environment:
+      DATABASE_ADMIN_URL: postgresql://owner:${POSTGRES_PASSWORD}@postgres/gateway
+      SEED_ONLY_IF_EMPTY: "1"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  crm:
+    <<: *tool-server
+    command: [python, -m, business_systems.crm]
+    environment:
+      <<: *tool-env
+      ALLOWED_HOSTS: "crm:9000"
+      SERVICE_TOKEN: ${CRM_SERVICE_TOKEN}
+      CRM_DB_PASSWORD: ${CRM_DB_PASSWORD}
+
+  calendar:
+    <<: *tool-server
+    command: [python, -m, business_systems.calendar]
+    environment:
+      <<: *tool-env
+      ALLOWED_HOSTS: "calendar:9000"
+      SERVICE_TOKEN: ${CALENDAR_SERVICE_TOKEN}
+      CALENDAR_DB_PASSWORD: ${CALENDAR_DB_PASSWORD}
+
+  erp:
+    <<: *tool-server
+    command: [python, -m, business_systems.erp]
+    environment:
+      <<: *tool-env
+      ALLOWED_HOSTS: "erp:9000"
+      SERVICE_TOKEN: ${ERP_SERVICE_TOKEN}
+      ERP_DB_PASSWORD: ${ERP_DB_PASSWORD}
+
+  tasks:
+    <<: *tool-server
+    command: [python, -m, business_systems.tasks]
+    environment:
+      <<: *tool-env
+      ALLOWED_HOSTS: "tasks:9000"
+      SERVICE_TOKEN: ${TASKS_SERVICE_TOKEN}
+      TASKS_DB_PASSWORD: ${TASKS_DB_PASSWORD}
+
+  gateway:
+    <<: *service
+    command: [python, -m, secure_mcp_gateway.server]
+    networks: [agents, tools, data]
+    ports: ["127.0.0.1:${GATEWAY_PORT:-8080}:8080"]
+    environment:
+      <<: *db
+      BIND_HOST: 0.0.0.0
+      BIND_PORT: "8080"
+      GATEWAY_ALLOWED_HOSTS: "gateway:8080,127.0.0.1:*,localhost:*"
+      GATEWAY_DB_PASSWORD: ${GATEWAY_DB_PASSWORD}
+      AUDIT_HMAC_KEY: ${AUDIT_HMAC_KEY}
+      SALES_AGENT_TOKEN: ${SALES_AGENT_TOKEN}
+      OPS_AGENT_TOKEN: ${OPS_AGENT_TOKEN}
+      REPORT_AGENT_TOKEN: ${REPORT_AGENT_TOKEN}
+      CRM_URL: http://crm:9000/mcp
+      CRM_SERVICE_TOKEN: ${CRM_SERVICE_TOKEN}
+      CALENDAR_URL: http://calendar:9000/mcp
+      CALENDAR_SERVICE_TOKEN: ${CALENDAR_SERVICE_TOKEN}
+      ERP_URL: http://erp:9000/mcp
+      ERP_SERVICE_TOKEN: ${ERP_SERVICE_TOKEN}
+      TASKS_URL: http://tasks:9000/mcp
+      TASKS_SERVICE_TOKEN: ${TASKS_SERVICE_TOKEN}
+    healthcheck: *health
+    depends_on: &tool-servers-ready
+      crm: { condition: service_healthy }
+      calendar: { condition: service_healthy }
+      erp: { condition: service_healthy }
+      tasks: { condition: service_healthy }
+
+  # Can record decisions. Has no tool server address or token, so it cannot act on them.
+  console:
+    <<: *service
+    command: [python, -m, secure_mcp_gateway.console.app]
+    networks: [ops, data]
+    ports: ["127.0.0.1:${CONSOLE_PORT:-8081}:8081"]
+    environment:
+      <<: *db
+      BIND_HOST: 0.0.0.0
+      BIND_PORT: "8081"
+      CONSOLE_DB_PASSWORD: ${CONSOLE_DB_PASSWORD}
+      CONSOLE_SESSION_KEY: ${CONSOLE_SESSION_KEY}
+      CONSOLE_INSECURE_COOKIES: ${CONSOLE_INSECURE_COOKIES:-1}
+      AUDIT_HMAC_KEY: ${AUDIT_HMAC_KEY}
+      OPERATOR_TOKEN: ${OPERATOR_TOKEN}
+    healthcheck: *health
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # docker compose run --rm agent "Is order SO-2041 ready to ship?"
+  agent:
+    <<: *service
+    profiles: [agent]
+    restart: "no"
+    entrypoint: [python, -m, agent_runner]
+    networks: [agents]
+    environment:
+      GATEWAY_URL: http://gateway:8080/mcp
+      AGENT_TOKEN: ${SALES_AGENT_TOKEN}
+      AGENT_PROVIDER: ${AGENT_PROVIDER:-ollama}
+      AGENT_MODEL: ${AGENT_MODEL:-}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      BUSINESS_DATE: "2026-03-10"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      gateway: { condition: service_healthy }
+
+networks:
+  agents: {}
+  ops: {}
+  tools: { internal: true }
+  data: { internal: true }
+
+volumes:
+  pgdata: {}
