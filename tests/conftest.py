@@ -93,7 +93,8 @@ def admin(admin_dsn: str) -> Iterator[psycopg.Connection[Any]]:
     """Owner connection. Each test starts with the original data and full rate buckets."""
     with psycopg.connect(admin_dsn, autocommit=True) as conn:
         seed.reset(conn)
-        conn.execute("DELETE FROM gateway.rate_buckets")
+        for table in ("rate_buckets", "user_days", "sessions"):
+            conn.execute(f"DELETE FROM gateway.{table}")  # noqa: S608
         yield conn
 
 

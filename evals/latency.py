@@ -33,6 +33,8 @@ def write_policy(path: str) -> None:
             "burst": _HUGE,
             "calls_per_session": _HUGE,
             "result_chars_per_session": 10_000_000_000,
+            "calls_per_day": _HUGE,
+            "result_chars_per_day": 10_000_000_000,
         }
     Path(path).write_text(yaml.safe_dump(policy, sort_keys=False), encoding="utf-8")
 

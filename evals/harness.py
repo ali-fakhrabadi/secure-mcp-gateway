@@ -53,9 +53,10 @@ def admin() -> psycopg.Connection[Any]:
 
 
 def reset(conn: psycopg.Connection[Any]) -> None:
-    """Fresh business data and full rate buckets, so one case cannot influence the next."""
+    """Fresh business data, budgets and warnings, so one case cannot influence the next."""
     seed.reset(conn)
-    conn.execute("DELETE FROM gateway.rate_buckets")
+    for table in ("rate_buckets", "user_days", "sessions"):
+        conn.execute(f"DELETE FROM gateway.{table}")  # noqa: S608
 
 
 def snapshot(conn: psycopg.Connection[Any]) -> Snapshot:
