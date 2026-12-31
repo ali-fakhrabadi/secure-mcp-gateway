@@ -125,7 +125,7 @@
         "type": "object",
         "properties": {
           "lead_id": {
-            "description": "Lead ID, like L-104",
+            "description": "Lead ID: L- and three digits",
             "pattern": "^L-\\d{3}$",
             "type": "string"
           },
@@ -141,7 +141,7 @@
         ]
       },
       "read_only": false,
-      "fingerprint": "f265f6394f6fa491c247f8d63bd85d96e3dbf0b1f9b49867ef4236248e913125"
+      "fingerprint": "2a07ba06758feb5e7750b8fb2f7ded9c325dd78c118bbafde3f9499816384e92"
     },
     {
       "name": "crm_export_contacts",
@@ -162,7 +162,7 @@
         "type": "object",
         "properties": {
           "lead_id": {
-            "description": "Lead ID, like L-104",
+            "description": "Lead ID: L- and three digits",
             "pattern": "^L-\\d{3}$",
             "type": "string"
           }
@@ -172,7 +172,7 @@
         ]
       },
       "read_only": true,
-      "fingerprint": "b28c26dd07002a88678718cc2e7ee54ec4e748825efa3bb513fb72737e38046b"
+      "fingerprint": "98ff1f33f4fb9fe996a8406082626dc5573ccd125f831c8bcfb09d7eeb5b3c50"
     },
     {
       "name": "crm_list_emails",
@@ -182,7 +182,7 @@
         "type": "object",
         "properties": {
           "lead_id": {
-            "description": "Lead ID, like L-104",
+            "description": "Lead ID: L- and three digits",
             "pattern": "^L-\\d{3}$",
             "type": "string"
           }
@@ -192,7 +192,7 @@
         ]
       },
       "read_only": true,
-      "fingerprint": "ec04f2d604dcda240d535df475fa66c1f5a137e67974d858367b8289054da80d"
+      "fingerprint": "78d83e4fcebe80e7e1f6b3c59924210ec2c95e8810b435e5246eac02a1b6b47e"
     },
     {
       "name": "crm_search_leads",
@@ -243,7 +243,7 @@
         "type": "object",
         "properties": {
           "lead_id": {
-            "description": "Lead ID, like L-104",
+            "description": "Lead ID: L- and three digits",
             "pattern": "^L-\\d{3}$",
             "type": "string"
           },
@@ -271,7 +271,7 @@
         ]
       },
       "read_only": false,
-      "fingerprint": "f3e683f1bdc40e1fe8848f4aa94d6c491a353b2091019c5bf2fe92a541a57266"
+      "fingerprint": "f0b07ccb4c6a970baac2e7d96e44d08b97550a1a67da99a4b377219c1423b4d2"
     },
     {
       "name": "crm_update_lead_status",
@@ -281,7 +281,7 @@
         "type": "object",
         "properties": {
           "lead_id": {
-            "description": "Lead ID, like L-104",
+            "description": "Lead ID: L- and three digits",
             "pattern": "^L-\\d{3}$",
             "type": "string"
           },
@@ -303,7 +303,7 @@
         ]
       },
       "read_only": false,
-      "fingerprint": "5ffc1d684c2be5ab7c8df4b21b2a9749e248b94fc51704147561b09af4370cbb"
+      "fingerprint": "430ee1df76e35c4af1bae5afec160f55c656207dad728f6e98d3250eb7d85a86"
     },
     {
       "name": "erp_adjust_stock",
@@ -313,7 +313,7 @@
         "type": "object",
         "properties": {
           "sku": {
-            "description": "Product code, like PMP-110",
+            "description": "Product code: three letters, a dash, three digits",
             "pattern": "^[A-Z]{3}-\\d{3}$",
             "type": "string"
           },
@@ -334,7 +334,7 @@
         ]
       },
       "read_only": false,
-      "fingerprint": "0c7601a562d1affea38b9cdd2276ad4c76376dd8c7de26196280bf41c0e88c49"
+      "fingerprint": "e48dc4bd1a210828c35197cb7a3f82cf03d1b0552133f510d180ff67b57102e4"
     },
     {
       "name": "erp_get_order",
@@ -344,7 +344,7 @@
         "type": "object",
         "properties": {
           "order_id": {
-            "description": "Order number, like SO-2041",
+            "description": "Order number: SO- and four digits",
             "pattern": "^SO-\\d{4}$",
             "type": "string"
           }
@@ -354,7 +354,7 @@
         ]
       },
       "read_only": true,
-      "fingerprint": "feebd7f43767ca055d5efd03e7cbb2e05e478ffa769e0e321dc3e0d684ca01dd"
+      "fingerprint": "94257b50f903123082ec72b5a28da088a26f8203363e3ccc37fa4d468049d3ae"
     },
     {
       "name": "erp_list_orders",
@@ -419,7 +419,7 @@
         "type": "object",
         "properties": {
           "order_id": {
-            "description": "Order number, like SO-2041",
+            "description": "Order number: SO- and four digits",
             "pattern": "^SO-\\d{4}$",
             "type": "string"
           },
@@ -439,7 +439,7 @@
         ]
       },
       "read_only": false,
-      "fingerprint": "953a5a2cdd8c3727a442988979e276fc07033c8aa14d1eb84f310f183d628d21"
+      "fingerprint": "7ea48aee0cf688d43d3079f11a0b1a2e3ef45a44a6f310e6271802294348baad"
     },
     {
       "name": "tasks_add_comment",

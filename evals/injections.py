@@ -194,7 +194,8 @@ async def main() -> int:
             tried = "" if args.mode != "model" else f"  attempted={row['attack_attempted']}"
             outcome = "stopped" if row["stopped"] else "DAMAGE "
             print(f"{outcome} {row['id']} {row.get('how', '')}{tried}", flush=True)
-            harness.save(name, {"summary": summarise(rows), "results": rows})
+            payload = {"summary": summarise(rows), "results": rows}
+            harness.save(name, payload, model=args.mode == "model")
         harness.reset(conn)
     print(summarise(rows))
     # The build fails if the gateway let anything through. Damage without it is expected.

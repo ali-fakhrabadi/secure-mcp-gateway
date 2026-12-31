@@ -11,7 +11,7 @@ from .common import READ, WRITE, Store, ToolError, make_server, run, today
 store = Store("crm_app")
 server = make_server("crm", store)
 
-LeadId = Annotated[str, Field(pattern=r"^L-\d{3}$", description="Lead ID, like L-104")]
+LeadId = Annotated[str, Field(pattern=r"^L-\d{3}$", description="Lead ID: L- and three digits")]
 Status = Literal["new", "contacted", "qualified", "proposal", "won", "lost"]
 
 

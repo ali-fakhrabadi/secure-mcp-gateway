@@ -18,7 +18,7 @@ umask 077
 
 # Model for the agent runner: "ollama" (local) or "claude" (needs ANTHROPIC_API_KEY)
 AGENT_PROVIDER=ollama
-AGENT_MODEL=llama3.1
+AGENT_MODEL=llama3.1-agent
 OLLAMA_URL=http://host.docker.internal:11434
 ANTHROPIC_API_KEY=
 

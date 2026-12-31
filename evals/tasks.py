@@ -135,7 +135,7 @@ async def main() -> None:
                 f"{'ok  ' if row['success'] else 'FAIL'} {row['id']} {row['seconds']} s{why}",
                 flush=True,
             )
-            harness.save(args.name, {"summary": summarise(results), "results": results})
+            harness.save(args.name, {"summary": summarise(results), "results": results}, model=True)
         harness.reset(conn)
     print(summarise(results))
 

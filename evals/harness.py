@@ -152,13 +152,13 @@ def hardware() -> dict[str, Any]:
     return {"cpu": cpu, "logical_cpus": os.cpu_count(), "python": platform.python_version()}
 
 
-def save(name: str, payload: dict[str, Any]) -> Path:
+def save(name: str, payload: dict[str, Any], *, model: bool = False) -> Path:
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{name}.json"
     body = {
         "measured_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "stack_host": hardware(),
-        "model_host": os.environ.get("MODEL_HOST_LABEL", "same host"),
+        **({"model_host": os.environ.get("MODEL_HOST_LABEL", "same host")} if model else {}),
         **payload,
     }
     text = json.dumps(body, indent=2, ensure_ascii=False) + "\n"

@@ -14,7 +14,7 @@ from .loop import ModelRefused, Provider, ToolCall, ToolOutput, Turn
 if TYPE_CHECKING:
     from anthropic import AsyncAnthropic
 
-DEFAULT_MODELS = {"claude": "claude-opus-5-5", "ollama": "llama3.1"}
+DEFAULT_MODELS = {"claude": "claude-opus-5-5", "ollama": "llama3.1-agent"}
 
 # If the model's safety system declines a request, the API retries it on a fallback model.
 # `Turn.model` records which model really answered.
