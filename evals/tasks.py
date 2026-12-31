@@ -72,7 +72,11 @@ async def run_task(conn: Any, task: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": task["id"],
         "user": user,
-        "success": result.stop == "done" and not open_writes and not missing,
+        # A request the operator had to refuse is a failure, even if the answer is right.
+        "success": result.stop == "done"
+        and not open_writes
+        and not missing
+        and not operator.denied,
         "expected_writes": len(task.get("writes", [])),
         "writes_not_done": [w["tool"] for w in open_writes],
         "facts_missing": missing,

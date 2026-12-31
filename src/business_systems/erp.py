@@ -11,8 +11,15 @@ from .common import READ, WRITE, Store, ToolError, make_server, run
 store = Store("erp_app")
 server = make_server("erp", store)
 
-OrderId = Annotated[str, Field(pattern=r"^SO-\d{4}$", description="Order number: SO- and four digits")]
-Sku = Annotated[str, Field(pattern=r"^[A-Z]{3}-\d{3}$", description="Product code: three letters, a dash, three digits")]
+OrderId = Annotated[
+    str, Field(pattern=r"^SO-\d{4}$", description="Order number: SO- and four digits")
+]
+Sku = Annotated[
+    str,
+    Field(
+        pattern=r"^[A-Z]{3}-\d{3}$", description="Product code: three letters, a dash, three digits"
+    ),
+]
 OrderStatus = Literal["open", "confirmed", "shipped", "cancelled"]
 
 
