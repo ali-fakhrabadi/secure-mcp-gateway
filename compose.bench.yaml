@@ -1,0 +1,4 @@
+# Only for the latency benchmark: the same gateway with the rate limits and budgets lifted.
+services:
+  gateway:
+    volumes: ["./evals/out/bench-policy.yaml:/app/policy.yaml:ro"]

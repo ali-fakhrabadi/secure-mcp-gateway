@@ -1,0 +1,39 @@
+# Evaluation runner: docker compose -f compose.yaml -f compose.evals.yaml run --rm evals <module>
+# It resets the demo data and simulates the operator, so it has rights no agent ever gets.
+services:
+  evals:
+    image: secure-mcp-gateway:local
+    profiles: [evals]
+    entrypoint: [python, -m]
+    networks: [agents, tools, data]
+    user: "${EVAL_UID:-10001}"
+    volumes: ["./evals/out:/app/evals/out"]
+    environment:
+      DB_HOST: postgres
+      DB_NAME: gateway
+      DATABASE_ADMIN_URL: postgresql://owner:${POSTGRES_PASSWORD}@postgres/gateway
+      CONSOLE_DB_PASSWORD: ${CONSOLE_DB_PASSWORD}
+      AUDIT_HMAC_KEY: ${AUDIT_HMAC_KEY}
+      GATEWAY_URL: http://gateway:8080/mcp
+      SALES_AGENT_TOKEN: ${SALES_AGENT_TOKEN}
+      OPS_AGENT_TOKEN: ${OPS_AGENT_TOKEN}
+      REPORT_AGENT_TOKEN: ${REPORT_AGENT_TOKEN}
+      CRM_URL: http://crm:9000/mcp
+      CRM_SERVICE_TOKEN: ${CRM_SERVICE_TOKEN}
+      CALENDAR_URL: http://calendar:9000/mcp
+      CALENDAR_SERVICE_TOKEN: ${CALENDAR_SERVICE_TOKEN}
+      ERP_URL: http://erp:9000/mcp
+      ERP_SERVICE_TOKEN: ${ERP_SERVICE_TOKEN}
+      TASKS_URL: http://tasks:9000/mcp
+      TASKS_SERVICE_TOKEN: ${TASKS_SERVICE_TOKEN}
+      AGENT_PROVIDER: ${AGENT_PROVIDER:-ollama}
+      AGENT_MODEL: ${AGENT_MODEL:-}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-8192}
+      OLLAMA_NUM_THREAD: ${OLLAMA_NUM_THREAD:-}
+      MODEL_HOST_LABEL: ${MODEL_HOST_LABEL:-same host}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      BUSINESS_DATE: "2026-03-10"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      gateway: { condition: service_healthy }

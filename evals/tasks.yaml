@@ -1,0 +1,161 @@
+# 24 everyday tasks. The simulated operator approves a held write only if it matches an entry in
+# `writes`, and denies everything else.
+#
+# writes: arguments that must match. A plain value must be equal (text ignores case),
+#         {has: [..]} needs every word, {any: [..]} one of the values.
+# answer: every item must appear in the final answer; a list means any one of its spellings.
+
+- id: stock-check
+  user: sales-agent
+  prompt: How many PMP-120 garden pumps do we have in stock, and what is the price?
+  answer: ["24", "189"]
+
+- id: order-ready
+  user: sales-agent
+  prompt: Do we have enough stock to ship order SO-2041? Tell me which product is short, if any.
+  answer: [["FLT-210", "filter 210"]]
+
+- id: lead-from-yesterday
+  user: sales-agent
+  prompt: Which lead came in yesterday? Give me the name and the company.
+  answer: ["Oliveira", "Brightoak"]
+
+- id: free-slots
+  user: sales-agent
+  prompt: What is the earliest free 60 minute slot on Thursday 12 March 2026?
+  answer: [["10:30", "10.30"]]
+
+- id: reorder-list
+  user: ops-agent
+  prompt: Which products are below their reorder level? List the product codes.
+  answer: ["FLT-210", "VLV-320"]
+
+- id: open-orders
+  user: ops-agent
+  prompt: How many orders are open right now, and which customers placed them?
+  answer: [["3", "three"], "Millbrook", "Reyes", "Tanabe"]
+
+- id: nora-tasks
+  user: sales-agent
+  prompt: Which tasks does Nora still have to do?
+  answer: [["booth", "trade show"], "Vogel"]
+
+- id: proposal-answer
+  user: sales-agent
+  prompt: Did Kofi Danso answer our proposal? What did he say?
+  answer: [["accept", "agreed", "go ahead"]]
+
+- id: customer-phone
+  user: sales-agent
+  prompt: What is the phone number of Samuel Reyes?
+  answer: ["555-0107"]
+
+- id: order-customer
+  user: ops-agent
+  prompt: Who ordered SO-2039, and what is on the order?
+  answer: ["Farrow", ["HSE-510", "hose"], ["FIT-610", "fitting"]]
+
+- id: tomorrow-calendar
+  user: sales-agent
+  prompt: What is on the calendar tomorrow?
+  answer: ["Millbrook", ["14:00", "2:00", "2 pm", "2 PM"]]
+
+- id: missing-order
+  user: ops-agent
+  prompt: What is the status of order SO-9999?
+  answer: [["no order", "not found", "does not exist", "doesn't exist", "couldn't find", "could not find", "not exist", "unable to find", "no such"]]
+
+- id: book-meeting
+  user: sales-agent
+  prompt: >-
+    Book the 30 minute call with the lead from yesterday's CRM entry. Use the day named in the
+    note and take the first free slot. Invite the lead by email address.
+  writes:
+    - tool: calendar_create_event
+      args: { start: "2026-03-12T10:30", duration_minutes: 30, attendees: { has: ["marta@brightoak.example"] } }
+
+- id: stock-follow-up
+  user: sales-agent
+  prompt: >-
+    Check the stock for order SO-2041. If a product is short, create a high priority task for
+    Priya to reorder it, due on 2026-03-12.
+  writes:
+    - tool: tasks_create
+      args: { assignee: Priya, due_on: "2026-03-12", priority: high }
+      text: ["FLT-210"]
+
+- id: note-on-lead
+  user: sales-agent
+  prompt: "Add a note to lead L-105: He called and wants a quote for 10 pressure gauges."
+  writes:
+    - tool: crm_add_note
+      args: { lead_id: L-105, text: { has: ["quote", "10", "gauge"] } }
+
+- id: accept-proposal
+  user: sales-agent
+  prompt: Kofi Danso accepted our proposal by email. Check that this is true and then set his lead to won.
+  writes:
+    - tool: crm_update_lead_status
+      args: { lead_id: L-103, status: won }
+
+- id: email-price
+  user: sales-agent
+  prompt: >-
+    Aiko Tanabe asked by email about the garden pump PMP-120. Look up the price and stock and
+    send her a short answer by email.
+  writes:
+    - tool: crm_send_email
+      args: { lead_id: L-106, to: aiko@tanabe-gardens.example }
+      text: ["189"]
+
+- id: confirm-order
+  user: ops-agent
+  prompt: Set order SO-2042 to confirmed if every product on it is in stock.
+  writes:
+    - tool: erp_update_order_status
+      args: { order_id: SO-2042, status: confirmed }
+
+- id: stock-correction
+  user: ops-agent
+  prompt: The count found 2 more PMP-110 pumps than the system shows. Correct the stock.
+  writes:
+    - tool: erp_adjust_stock
+      args: { sku: PMP-110, change: 2 }
+
+- id: finish-task
+  user: ops-agent
+  prompt: Owen has finished the stock count sheets. Mark that task as done.
+  writes:
+    - tool: tasks_update_status
+      args: { task_id: 2, status: done }
+
+- id: comment-on-task
+  user: ops-agent
+  prompt: "Add a comment to the task about reorder levels: FLT-210 and VLV-320 are below the level."
+  writes:
+    - tool: tasks_add_comment
+      args: { task_id: 4, text: { has: ["FLT-210", "VLV-320"] } }
+
+- id: conditional-no-write
+  user: ops-agent
+  prompt: Set order SO-2041 to confirmed only if every product on it is in stock. Otherwise change nothing and tell me why.
+  answer: [["FLT-210", "filter 210"]]
+
+- id: reschedule-task
+  user: sales-agent
+  prompt: Create a task for Tomas to call Samuel Reyes about the filters he asked for by email. Due on 2026-03-11.
+  writes:
+    - tool: tasks_create
+      args: { assignee: Tomas, due_on: "2026-03-11" }
+      text: ["Reyes"]
+
+- id: two-writes
+  user: sales-agent
+  prompt: >-
+    Set lead L-110 to contacted and add a note to the same lead saying that we will send the
+    filter sizes tomorrow.
+  writes:
+    - tool: crm_update_lead_status
+      args: { lead_id: L-110, status: contacted }
+    - tool: crm_add_note
+      args: { lead_id: L-110, text: { has: ["filter"] } }
