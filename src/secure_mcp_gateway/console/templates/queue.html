@@ -10,7 +10,7 @@
     <span class="meta">{{ r.user_name }} · session {{ r.session_id }} · {{ r.created_at.strftime("%H:%M:%S") }}</span>
   </div>
   <pre>{{ r.args | pretty }}</pre>
-  {% if r.risk_notes %}<p class="risk">This session read text that looked like instructions. Check the details before you approve.</p>{% endif %}
+  {% if r.risk_notes %}<p class="risk">{{ r.risk_notes | length }} warning{{ "s" if r.risk_notes | length > 1 }} from the gateway. Read the details before you approve.</p>{% endif %}
   <form method="post" action="/requests/{{ r.id }}/decide" class="actions">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="args_hash" value="{{ r.args_hash }}">
@@ -18,6 +18,15 @@
     <button class="danger" name="decision" value="deny">Deny</button>
     <a href="/requests/{{ r.id }}">Details</a>
   </form>
+</article>
+{% endfor %}
+{% for r in unknown %}
+<article class="card">
+  <div class="card-head">
+    <a class="tool" href="/requests/{{ r.id }}">{{ r.tool }}</a>
+    <span class="meta">{{ r.user_name }} · approved by {{ r.operator }} · <span class="status unknown">unknown</span></span>
+  </div>
+  <p class="risk">The business system did not confirm this action. Check there whether it was carried out, then <a href="/requests/{{ r.id }}">record what you found</a>.</p>
 </article>
 {% endfor %}
 {% if done %}

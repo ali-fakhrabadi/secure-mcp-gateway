@@ -9,7 +9,7 @@ import psycopg
 import pytest
 
 from secure_mcp_gateway import db
-from secure_mcp_gateway.audit import AuditLog, verify_chain
+from secure_mcp_gateway.audit import AuditLog, ChainReport, verify_chain, verify_tail
 
 pytestmark = pytest.mark.integration
 DENIED = psycopg.errors.InsufficientPrivilege
@@ -132,6 +132,31 @@ def test_each_business_system_sees_only_its_own_tables(admin: Any) -> None:
                 conn.execute(f"SELECT * FROM {table}")  # noqa: S608
 
 
+def test_only_the_console_settles_only_an_unknown_outcome(admin: Any) -> None:
+    query = (
+        "INSERT INTO gateway.approval_resolutions (approval_id, operator, done) "
+        "VALUES (%s, 'op', true)"
+    )
+    for unknown in (False, True):
+        approval_id = file_request()
+        decide(approval_id)
+        execute(approval_id)
+        with connect("gateway_app") as conn:
+            conn.execute(
+                "INSERT INTO gateway.approval_results (approval_id, ok, result, unknown) "
+                "VALUES (%s, false, '{}', %s)",
+                (approval_id, unknown),
+            )
+            with pytest.raises(DENIED):
+                conn.execute(query, (approval_id,))
+        with connect("console_app") as conn:
+            if unknown:
+                conn.execute(query, (approval_id,))
+            else:
+                with pytest.raises(psycopg.errors.CheckViolation, match="not unknown"):
+                    conn.execute(query, (approval_id,))
+
+
 async def _append(audit: AuditLog, count: int) -> None:
     async with db.make_pool("gateway_app") as pool:
         for n in range(count):
@@ -142,6 +167,11 @@ async def _append(audit: AuditLog, count: int) -> None:
 async def _verify(audit: AuditLog, head: str = "") -> Any:
     async with db.make_pool("console_app") as pool, pool.connection() as conn:
         return await verify_chain(conn, audit, expected_head=head)
+
+
+async def _tail(audit: AuditLog, known: ChainReport, again: int) -> ChainReport:
+    async with db.make_pool("console_app") as pool, pool.connection() as conn:
+        return await verify_tail(conn, audit, known, again=again)
 
 
 def _restore(admin: Any) -> None:
@@ -174,8 +204,12 @@ async def test_chain_detects_changes_gaps_cuts_and_a_wrong_key(admin: Any, audit
         _restore(admin)
         admin.execute("DELETE FROM gateway.audit_log WHERE seq = %s", (last - 3,))
         assert not (await _verify(audit)).ok
+        # The short check of the console sees it too, if it is near the end or if the end is gone.
+        assert not (await _tail(audit, report, again=5)).ok
+        assert (await _tail(audit, report, again=1)).ok
         _restore(admin)
         admin.execute("DELETE FROM gateway.audit_log WHERE seq = %s", (last,))
+        assert not (await _tail(audit, report, again=1)).ok
         assert (await _verify(audit)).ok  # a cut tail looks fine by itself...
         assert not (await _verify(audit, report.head)).ok  # ...but not against a stored head
     finally:

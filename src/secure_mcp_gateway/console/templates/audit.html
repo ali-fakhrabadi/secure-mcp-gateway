@@ -3,7 +3,7 @@
 {% block main %}
 <h1>Audit log</h1>
 {% if report.ok %}
-<p class="chain ok">Chain verified: {{ report.records }} records, head {{ report.head[:16] }}</p>
+<p class="chain ok">Chain verified: {{ report.records }} records, head {{ report.head[:16] }}. Last complete check at {{ full_check }} UTC; since then only new records and the 200 before them.</p>
 {% else %}
 <p class="chain broken" role="alert">Chain broken: {{ report.problem }}</p>
 {% endif %}

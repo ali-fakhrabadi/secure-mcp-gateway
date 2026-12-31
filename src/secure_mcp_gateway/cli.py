@@ -80,6 +80,7 @@ async def cmd_approvals_list(args: argparse.Namespace) -> int:
     for row in rows:
         print(f"{row['id']}  {row['status']:<9} {row['user_name']}  {row['tool']}")
         print(f"    {row['args']}")
+        print(f"    hash {row['args_hash']}")
         for note in row["risk_notes"]:
             print(f"    ! {note}")
     if not rows:
@@ -87,13 +88,34 @@ async def cmd_approvals_list(args: argparse.Namespace) -> int:
     return 0
 
 
+async def _confirmed(row: db.Row, given_hash: str) -> bool:
+    """An approval needs somebody who saw the arguments, not just the id of the request."""
+    if given_hash:
+        return bool(given_hash == row["args_hash"])
+    print("Carry out exactly this? Type yes to approve: ", end="", flush=True)
+    answer = await asyncio.to_thread(sys.stdin.readline)
+    return answer.strip().lower() == "yes"
+
+
 async def cmd_decide(args: argparse.Namespace) -> int:
     operator = _operator()
-    async with db.make_pool("console_app") as pool, pool.connection() as conn:
-        row = await approvals.get(conn, args.id)
+    async with db.make_pool("console_app") as pool:
+        async with pool.connection() as conn:
+            row = await approvals.get(conn, args.id)
         if row is None:
             raise SystemExit("no such request")
-        print(f"{row['tool']} for {row['user_name']}\n{row['args']}")
+        print(f"{row['tool']} for {row['user_name']}, session {row['session_id']}\n{row['args']}")
+        for note in row["risk_notes"]:
+            print(f"! {note}")
+        if args.approve and not await _confirmed(row, args.hash):
+            raise SystemExit("not approved: no confirmation of these arguments")
+        await _decide(pool, operator, row, args)
+    print("approved" if args.approve else "denied")
+    return 0
+
+
+async def _decide(pool: db.Pool, operator: str, row: db.Row, args: argparse.Namespace) -> None:
+    async with pool.connection() as conn:
         try:
             await approvals.decide(
                 conn,
@@ -106,7 +128,23 @@ async def cmd_decide(args: argparse.Namespace) -> int:
             )
         except approvals.DecisionRefused as error:
             raise SystemExit(f"not recorded: {error}") from None
-    print("approved" if args.approve else "denied")
+
+
+async def cmd_resolve(args: argparse.Namespace) -> int:
+    operator = _operator()
+    async with db.make_pool("console_app") as pool, pool.connection() as conn:
+        try:
+            await approvals.resolve(
+                conn,
+                _audit(),
+                approval_id=args.id,
+                operator=operator,
+                done=args.outcome == "done",
+                note=args.note,
+            )
+        except approvals.DecisionRefused as error:
+            raise SystemExit(f"not recorded: {error}") from None
+    print(f"recorded: {args.outcome}")
     return 0
 
 
@@ -157,6 +195,14 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("id", type=uuid.UUID)
         command.add_argument("--reason", default="")
         command.set_defaults(approve=approve)
+        if approve:
+            command.add_argument(
+                "--hash", default="", help="hash shown by `approvals list`, instead of the question"
+            )
+    settle = add(queue, "resolve", cmd_resolve, "say what happened to a request marked unknown")
+    settle.add_argument("id", type=uuid.UUID)
+    settle.add_argument("outcome", choices=["done", "not-done"])
+    settle.add_argument("--note", default="")
     audit = sub.add_parser("audit", help="audit log").add_subparsers(required=True)
     add(audit, "verify", cmd_audit_verify, "recompute the whole chain").add_argument(
         "--head", default="", help="a head hash you stored elsewhere"
