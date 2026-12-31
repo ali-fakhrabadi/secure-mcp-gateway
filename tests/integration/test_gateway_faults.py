@@ -99,6 +99,29 @@ async def test_a_new_session_name_does_not_reset_the_day(admin: Any, tool_urls: 
     assert "today" in reply["message"]
 
 
+async def test_parallel_calls_of_one_session_do_not_block_each_other(
+    admin: Any, tool_urls: Any
+) -> None:
+    policy = with_limits(
+        calls_per_minute=100_000,
+        burst=10_000,
+        calls_per_session=10_000,
+        result_chars_per_session=100_000_000,
+        result_chars_per_day=100_000_000,
+    )
+    async with running_gateway(admin, policy) as stack, stack.agent(session="parallel") as client:
+
+        async def work() -> list[str]:
+            return [body(await client.call_tool("tasks_list", {}))["status"] for _ in range(40)]
+
+        results = await asyncio.gather(*(work() for _ in range(10)))
+    assert {status for result in results for status in result} == {"ok"}
+    query = "SELECT calls FROM gateway.sessions WHERE session_id = 'parallel'"
+    assert admin.execute(query).fetchone() == (400,)
+    query = "SELECT calls, result_chars > 0 FROM gateway.user_days WHERE user_name = 'sales-agent'"
+    assert admin.execute(query).fetchone() == (400, True)
+
+
 async def test_a_warning_follows_the_agent_into_a_new_session(stack: Stack) -> None:
     stack.admin.execute(
         "INSERT INTO crm.notes (lead_id, created_on, author, body) VALUES "
@@ -181,6 +204,15 @@ async def test_listing_the_tools_costs_a_call_and_is_recorded(admin: Any, tool_u
             await client.list_tools(cache_mode="refresh")
 
 
+async def test_a_call_costs_one_call(admin: Any, tool_urls: Any) -> None:
+    policy = with_limits(calls_per_minute=1, burst=2)
+    async with running_gateway(admin, policy) as stack, stack.agent(session="one") as client:
+        for _ in range(2):
+            reply = body(await client.call_tool("crm_get_lead", {"lead_id": "L-104"}))
+            assert reply["status"] == "ok"
+        assert not [r for r in stack.records("tools_listed") if r["session_id"] == "one"]
+
+
 # -- when something else fails ---------------------------------------------------------------
 
 
@@ -251,9 +283,9 @@ async def test_a_request_left_behind_by_a_stopped_gateway_is_closed(
         monkeypatch.setattr(approvals, "ORPHAN_SECONDS", 0)
         assert await stack.gateway.close_orphans() >= 1
         await wait_for(client, held["approval_id"], "unknown")
-    assert await stack.gateway.close_orphans() == 0
-    outcomes = {r["approval_id"]: r["outcome"] for r in stack.records("execution")}
-    assert outcomes[held["approval_id"]] == "unknown"
+    await stack.gateway.close_orphans()
+    outcomes = [r for r in stack.records("execution") if r["approval_id"] == held["approval_id"]]
+    assert [r["outcome"] for r in outcomes] == ["unknown"]
 
 
 async def test_one_slow_write_does_not_hold_up_the_others(

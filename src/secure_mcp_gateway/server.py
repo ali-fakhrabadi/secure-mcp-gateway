@@ -128,10 +128,17 @@ def build_mcp(gateway: Gateway) -> Server[Any]:
         )
         return to_mcp(reply)
 
+    def input_schema(name: str) -> dict[str, Any] | None:
+        """For the library's check of `Mcp-Param-*` headers. Without this it would run
+        `list_tools` before every call, which costs the agent a second call."""
+        tool = gateway.catalog.get(name)
+        return None if tool is None else tool.input_schema
+
     return Server(
         "secure-mcp-gateway",
         version=__version__,
         instructions=INSTRUCTIONS,
+        get_tool_input_schema=input_schema,
         on_list_tools=list_tools,
         on_call_tool=call_tool,
     )

@@ -78,14 +78,29 @@ async def _count_refusal(conn: Conn, user: str) -> tuple[bool, int]:
 _TODAY = "(now() AT TIME ZONE 'UTC')::date"
 
 
-async def _count_day(conn: Conn, user: str, limits: Limits) -> None:
+async def _count(conn: Conn, user: str, session: str, limits: Limits) -> None:
+    """Add one call to the session and to the day, in one round trip.
+
+    The day is read from the session's result, which fixes the order in which the two rows are
+    locked. `record_result` uses the same order; otherwise parallel calls could deadlock.
+    """
     cursor = await conn.execute(
-        f"""INSERT INTO gateway.user_days AS d (user_name, day, calls)
-            VALUES (%s, {_TODAY}, 1)
+        f"""WITH session AS (
+                INSERT INTO gateway.sessions AS s (user_name, session_id, calls)
+                VALUES (%(user)s, %(session)s, 1)
+                ON CONFLICT (user_name, session_id) DO UPDATE SET calls = s.calls + 1
+                RETURNING user_name)
+            INSERT INTO gateway.user_days AS d (user_name, day, calls)
+            SELECT user_name, {_TODAY}, 1 FROM session
             ON CONFLICT (user_name, day) DO UPDATE SET calls = d.calls + 1
-             WHERE d.calls < %s AND d.result_chars < %s
+             WHERE d.calls < %(calls)s AND d.result_chars < %(chars)s
             RETURNING calls""",  # noqa: S608 - constant fragment, values are parameters
-        (user, limits.calls_per_day, limits.result_chars_per_day),
+        {
+            "user": user,
+            "session": session,
+            "calls": limits.calls_per_day,
+            "chars": limits.result_chars_per_day,
+        },
     )
     if await cursor.fetchone() is None:
         raise LimitExceeded("today's budget for calls or result data is used up")
@@ -107,21 +122,11 @@ async def count_call(conn: Conn, user: str, session: str, limits: Limits) -> Non
         today = await cursor.fetchone()
         if today and today["n"] >= limits.sessions_per_day:
             raise LimitExceeded("too many sessions in the last 24 hours")
-        await conn.execute(
-            "INSERT INTO gateway.sessions (user_name, session_id, calls) VALUES (%s, %s, 1)",
-            (user, session),
-        )
-        await _count_day(conn, user, limits)
-        return
-    if row["calls"] >= limits.calls_per_session:
+    elif row["calls"] >= limits.calls_per_session:
         raise LimitExceeded(f"session budget of {limits.calls_per_session} calls is used up")
-    if row["result_chars"] >= limits.result_chars_per_session:
+    elif row["result_chars"] >= limits.result_chars_per_session:
         raise LimitExceeded("session budget for result data is used up")
-    await conn.execute(
-        "UPDATE gateway.sessions SET calls = calls + 1 WHERE user_name = %s AND session_id = %s",
-        (user, session),
-    )
-    await _count_day(conn, user, limits)
+    await _count(conn, user, session, limits)
 
 
 async def count_write(conn: Conn, user: str, session: str, limits: Limits) -> None:
@@ -149,13 +154,14 @@ async def record_result(
 ) -> None:
     flags = [{"tool": tool, **f.as_dict()} for f in findings]
     await conn.execute(
-        f"""WITH today AS (
-                UPDATE gateway.user_days SET result_chars = result_chars + %(chars)s
-                 WHERE user_name = %(user)s AND day = {_TODAY})
-            UPDATE gateway.sessions
-               SET result_chars = result_chars + %(chars)s, flags = flags || %(flags)s,
-                   flagged_at = CASE WHEN %(flagged)s THEN now() ELSE flagged_at END
-             WHERE user_name = %(user)s AND session_id = %(session)s""",  # noqa: S608
+        f"""WITH session AS (
+                UPDATE gateway.sessions
+                   SET result_chars = result_chars + %(chars)s, flags = flags || %(flags)s,
+                       flagged_at = CASE WHEN %(flagged)s THEN now() ELSE flagged_at END
+                 WHERE user_name = %(user)s AND session_id = %(session)s
+                RETURNING user_name)
+            UPDATE gateway.user_days AS d SET result_chars = d.result_chars + %(chars)s
+              FROM session WHERE d.user_name = session.user_name AND d.day = {_TODAY}""",  # noqa: S608
         {
             "chars": chars,
             "flags": Jsonb(flags),
