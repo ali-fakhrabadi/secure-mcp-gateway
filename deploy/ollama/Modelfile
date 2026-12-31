@@ -1,0 +1,40 @@
+# ollama create llama3.1-agent -f deploy/ollama/Modelfile
+#
+# The stock llama3.1 template shows the tool list only next to the last user message. After the
+# first tool result the model no longer sees any tools, so it cannot take a second step. Here the
+# list stays in the system message. That also keeps the prompt prefix stable, so it stays cached.
+FROM llama3.1
+TEMPLATE """<|start_header_id|>system<|end_header_id|>
+
+{{ .System }}
+{{- if .Tools }}
+
+You can call these functions:
+{{ range .Tools }}
+{{ . }}
+{{- end }}
+
+To call a function, answer with only this JSON and no other text:
+{"name": function name, "parameters": dictionary of argument name and its value}
+After a result you can call the next function. Never invent a value: call a function to look it up.
+When you have everything you need, answer the user in plain text.
+{{- end }}<|eot_id|>
+{{- range $i, $_ := .Messages }}
+{{- $last := eq (len (slice $.Messages $i)) 1 }}
+{{- if eq .Role "user" }}<|start_header_id|>user<|end_header_id|>
+
+{{ .Content }}<|eot_id|>
+{{- else if eq .Role "assistant" }}<|start_header_id|>assistant<|end_header_id|>
+{{ if .ToolCalls }}
+{{ range .ToolCalls }}{"name": "{{ .Function.Name }}", "parameters": {{ .Function.Arguments }}}{{ end }}
+{{- else }}
+{{ .Content }}
+{{- end }}<|eot_id|>
+{{- else if eq .Role "tool" }}<|start_header_id|>ipython<|end_header_id|>
+
+{{ .Content }}<|eot_id|>
+{{- end }}
+{{- if $last }}<|start_header_id|>assistant<|end_header_id|>
+
+{{ end }}
+{{- end }}"""
